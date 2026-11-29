@@ -116,6 +116,12 @@ class TestDeviceTokenManager(unittest.TestCase):
 
         self.assertFalse(overlap)
 
+    def test_clearing_failure_raises_tado_exception(self):
+        self.manager.set_pending_device_data({"device_code": "d"})
+        with mock.patch("os.remove", side_effect=PermissionError("no")):
+            with self.assertRaises(TadoException):
+                self.manager.set_pending_device_data(None)
+
     def test_write_failure_raises_tado_exception(self):
         with mock.patch("os.replace", side_effect=OSError("disk full")):
             with self.assertRaises(TadoException):
