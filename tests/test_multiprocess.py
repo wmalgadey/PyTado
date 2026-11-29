@@ -45,19 +45,30 @@ class TestMultiProcess(unittest.TestCase):
         # "spawn": every client is a new interpreter, like separate programs
         ctx = multiprocessing.get_context("spawn")
         results = ctx.Queue()
+        barrier = ctx.Barrier(count)
         processes = [
             ctx.Process(
                 target=run,
-                args=(scenario, self.fake.base_url, self.data_dir, results),
+                args=(scenario, self.fake.base_url, self.data_dir, results, barrier),
+                daemon=True,
             )
             for _ in range(count)
         ]
-        for process in processes:
-            process.start()
-        reports = [results.get(timeout=_TIMEOUT) for _ in processes]
-        for process in processes:
-            process.join(_TIMEOUT)
-            self.assertEqual(process.exitcode, 0)
+        try:
+            for process in processes:
+                process.start()
+            reports = [results.get(timeout=_TIMEOUT) for _ in processes]
+            for process in processes:
+                process.join(_TIMEOUT)
+                self.assertEqual(process.exitcode, 0)
+        finally:
+            # a client that hangs (e.g. a lock regression) must not hang the suite
+            for process in processes:
+                if process.is_alive():
+                    process.terminate()
+                process.join(5)
+            results.close()
+            results.join_thread()
 
         errors = [r["error"] for r in reports if "error" in r]
         self.assertEqual(errors, [])

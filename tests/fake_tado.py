@@ -25,7 +25,7 @@ class FakeTado:
         self,
         me: dict[str, Any],
         home: dict[str, Any],
-        confirm_after: float = 0.5,
+        confirm_after: float = 0.0,
         interval: float = 0.1,
     ) -> None:
         self.me = me
