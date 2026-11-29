@@ -9,6 +9,7 @@ import os
 import pprint
 import threading
 import time
+from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
 from json import dump as json_dump
 from json import load as json_load
@@ -158,6 +159,7 @@ class Http:
         http_session: requests.Session | None = None,
         debug: bool = False,
         user_agent: str | None = None,
+        token_update_callback: Callable[[str], None] | None = None,
     ) -> None:
         """
         Initialize the HTTP client for interacting with the Tado API.
@@ -172,6 +174,10 @@ class Http:
             debug (bool): If True, enables debug logging. Defaults to False.
             user_agent (str | None): Optional user-agent header to use for the HTTP requests.
                 If None, a default user-agent PyTado/<PyTado-version> will be used.
+            token_update_callback (Callable[[str], None] | None): Called with the new
+                refresh token whenever tado rotates it. tado refresh tokens are single
+                use, so a caller that stores the token itself (instead of using
+                token_file_path) should save it here, not only after its own calls succeed.
 
         Returns:
             None
@@ -196,6 +202,7 @@ class Http:
         self._token_refresh: str | None = None
         self._x_api: bool | None = None
         self._token_file_path = token_file_path
+        self._token_update_callback = token_update_callback
 
         self._rate_limit: dict[str, str] = {}
 
@@ -384,6 +391,12 @@ class Http:
         self._headers["Authorization"] = f"Bearer {access_token}"
 
         self._save_token()
+
+        if self._token_update_callback is not None:
+            try:
+                self._token_update_callback(str(refresh_token))
+            except Exception:  # pylint: disable=broad-exception-caught
+                _LOGGER.exception("Token update callback failed")
 
         return refresh_token
 
