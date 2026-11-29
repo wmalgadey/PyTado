@@ -62,6 +62,25 @@
         "pyenv"
       ],
       "enabled": false
+    },
+    {
+      "description": "Support branches: no lock file maintenance (wildcard constraints would let it pull in new majors)",
+      "matchBaseBranches": [
+        "support/0.18",
+        "support/0.19"
+      ],
+      "matchUpdateTypes": [
+        "lockFileMaintenance"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "Support branches: update the lock file only, keep constraints in pyproject.toml untouched",
+      "matchBaseBranches": [
+        "support/0.18",
+        "support/0.19"
+      ],
+      "rangeStrategy": "update-lockfile"
     }
   ]
 }
