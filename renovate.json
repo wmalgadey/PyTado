@@ -1,0 +1,67 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended"
+  ],
+  "baseBranchPatterns": [
+    "master",
+    "support/0.19",
+    "support/0.18"
+  ],
+  "timezone": "Europe/Berlin",
+  "schedule": [
+    "before 6am on monday"
+  ],
+  "minimumReleaseAge": "4 days",
+  "dependencyDashboard": {
+    "enabled": true
+  },
+  "osvVulnerabilityAlerts": true,
+  "pre-commit": {
+    "enabled": true
+  },
+  "lockFileMaintenance": {
+    "enabled": true,
+    "schedule": [
+      "before 6am on monday"
+    ]
+  },
+  "packageRules": [
+    {
+      "description": "Group GitHub Actions updates into one PR per branch",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "groupName": "GitHub Actions"
+    },
+    {
+      "description": "Group pre-commit hook updates into one PR per branch",
+      "matchManagers": [
+        "pre-commit"
+      ],
+      "groupName": "pre-commit hooks"
+    },
+    {
+      "description": "Support branches: no major updates",
+      "matchBaseBranches": [
+        "support/0.18",
+        "support/0.19"
+      ],
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "Support branches: keep the Python runtime version pinned",
+      "matchBaseBranches": [
+        "support/0.18",
+        "support/0.19"
+      ],
+      "matchManagers": [
+        "pyenv"
+      ],
+      "enabled": false
+    }
+  ]
+}
