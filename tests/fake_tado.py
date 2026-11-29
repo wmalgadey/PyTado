@@ -36,6 +36,7 @@ class FakeTado:
         self._lock = threading.Lock()
         self._devices: dict[str, dict[str, Any]] = {}
         self.valid_refresh_tokens: set[str] = set()
+        self._issued: set[str] = set()
         self.stats = {
             "authorize": 0,
             "device_exchanged": 0,
@@ -108,12 +109,19 @@ class FakeTado:
 
     def _new_tokens(self) -> dict[str, Any]:
         refresh = secrets.token_hex(8)
+        access = secrets.token_hex(8)
         self.valid_refresh_tokens.add(refresh)
+        self._issued.update((refresh, access))
         return {
-            "access_token": secrets.token_hex(8),
+            "access_token": access,
             "expires_in": 600,
             "refresh_token": refresh,
         }
+
+    def issued_secrets(self) -> set[str]:
+        """Every token and code that was handed out (for tests that look for leaks)."""
+        with self._lock:
+            return set(self._issued) | set(self._devices)
 
     def _authorize(self) -> tuple[int, dict[str, Any]]:
         with self._lock:
