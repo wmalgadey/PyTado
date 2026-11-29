@@ -5,6 +5,7 @@ PyTado interface abstraction to use app.tado.com or hops.tado.com
 import datetime
 import functools
 import warnings
+from collections.abc import Callable
 
 import requests
 
@@ -56,6 +57,7 @@ class Tado:
         http_session: requests.Session | None = None,
         debug: bool = False,
         user_agent: str | None = None,
+        token_update_callback: Callable[[str], None] | None = None,
     ):
         """
         Initializes the interface class.
@@ -71,6 +73,8 @@ class Tado:
             debug (bool, optional): Flag to enable or disable debug mode. Defaults to False.
             user_agent (str | None): Optional user-agent header to use for the HTTP requests.
                 If None, a default user-agent PyTado/<PyTado-version> will be used.
+            token_update_callback (Callable[[str], None] | None): Called with the new refresh
+                token every time tado rotates it, so callers can store it at once.
         """
 
         self._http = Http(
@@ -79,6 +83,7 @@ class Tado:
             http_session=http_session,
             debug=debug,
             user_agent=user_agent,
+            token_update_callback=token_update_callback,
         )
         self._api: API.Tado | API.TadoX | None = None
         self._debug = debug
