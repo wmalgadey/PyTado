@@ -3,6 +3,7 @@
 import json
 import os
 import tempfile
+import time
 import unittest
 
 from PyTado.exceptions import TadoException
@@ -32,12 +33,24 @@ class TestFileTokenManager(unittest.TestCase):
         FileTokenManager(self.path).set_oauth_data({"refresh_token": "r"})
         self.assertEqual(FileTokenManager(self.path).get_token(), "r")
 
-    def test_file_never_replaces_newer_in_memory_token(self):
+    def test_own_token_is_not_replaced_by_unchanged_file(self):
         manager = FileTokenManager(self.path)
         manager.set_oauth_data({"refresh_token": "new"})
-        with open(self.path, "w", encoding="utf-8") as f:
-            json.dump({"refresh_token": "stale"}, f)
         self.assertEqual(manager.get_token(), "new")
+        self.assertEqual(manager.get_token(), "new")
+
+    def test_token_written_by_another_process_is_picked_up(self):
+        manager = FileTokenManager(self.path)
+        manager.set_oauth_data({"refresh_token": "old"})
+        other = FileTokenManager(self.path)
+        other.set_oauth_data({"refresh_token": "rotated"})
+        os.utime(self.path, ns=(1, time.time_ns() + 10**9))  # force a new mtime
+        self.assertEqual(manager.get_token(), "rotated")
+
+    def test_given_token_wins_over_file_written_before(self):
+        FileTokenManager(self.path).set_oauth_data({"refresh_token": "file"})
+        manager = FileTokenManager(self.path, saved_refresh_token="given")
+        self.assertEqual(manager.get_token(), "given")
 
     def test_empty_file_is_no_token(self):
         os.makedirs(os.path.dirname(self.path))

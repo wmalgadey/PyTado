@@ -27,7 +27,12 @@ from PyTado.exceptions import (
     TadoWrongCredentialsException,
 )
 from PyTado.logger import Logger
-from PyTado.token_manager import FileTokenManager, TokenManagerInterface
+from PyTado.token_manager import (
+    CanManageDeviceActivation,
+    DummyDeviceManager,
+    FileTokenManager,
+    TokenManagerInterface,
+)
 
 _LOGGER = Logger(__name__)
 
@@ -225,6 +230,12 @@ class Http:
             FileTokenManager(token_file_path, saved_refresh_token)
             if token_manager is None
             else token_manager
+        )
+        # Sharing a device activation needs support from the token manager.
+        self._device_manager: CanManageDeviceActivation = (
+            self._token_manager
+            if isinstance(self._token_manager, CanManageDeviceActivation)
+            else DummyDeviceManager()
         )
         self._client_id = client_id or CLIENT_ID_DEVICE
         self._token_update_callback = token_update_callback
@@ -574,6 +585,45 @@ class Http:
         if self._device_activation_status != DeviceActivationStatus.NOT_STARTED:
             raise TadoException("The device has been started already")
 
+        # Hold the lock until the new activation is stored, so that clients starting
+        # at the same moment find it instead of each requesting their own.
+        with self._device_manager.lock_device_activation():
+            device_flow_data = self._get_pending_device_data()
+            if device_flow_data is None:
+                device_flow_data = self._request_device_authorization()
+                self._device_manager.set_pending_device_data(device_flow_data)
+
+        return self._set_device_flow_data(device_flow_data)
+
+    def _get_pending_device_data(self) -> dict[str, Any] | None:
+        """Return the shared device activation, if there is one that has not expired."""
+        device_flow_data = self._device_manager.get_pending_device_data()
+        if not device_flow_data:
+            return None
+
+        try:
+            expires_at = datetime.fromisoformat(device_flow_data["expires_at"])
+            usable = all(
+                device_flow_data.get(key)
+                for key in ("device_code", "user_code", "verification_uri")
+            )
+        except (KeyError, TypeError, ValueError):
+            usable = False
+
+        if not usable:
+            _LOGGER.warning("Ignoring unusable pending device data")
+            return None
+
+        if expires_at.tzinfo is None:
+            expires_at = expires_at.replace(tzinfo=timezone.utc)
+        if expires_at <= datetime.now(timezone.utc):
+            return None
+
+        _LOGGER.debug("Using the pending device activation of another client")
+        return device_flow_data
+
+    def _request_device_authorization(self) -> dict[str, Any]:
+        """Ask tado for a new device activation."""
         url = "https://login.tado.com/oauth2/device_authorize"
         data = {
             "client_id": self._client_id,
@@ -599,12 +649,26 @@ class Http:
                 f"Login failed. Status code: {response.status_code} and reason: {response.reason}"
             )
 
-        self._device_flow_data = response.json()
-        _LOGGER.debug("Device flow response: %s", self._device_flow_data)
+        device_flow_data: dict[str, Any] = response.json()
+        _LOGGER.debug("Device flow response: %s", device_flow_data)
 
-        self._user_code = self._device_flow_data["user_code"]
+        # Stored as an absolute time, so a client that reads it later knows when it ends.
+        device_flow_data["expires_at"] = (
+            datetime.now(timezone.utc)
+            + timedelta(seconds=device_flow_data["expires_in"])
+        ).isoformat()
+
+        return device_flow_data
+
+    def _set_device_flow_data(
+        self, device_flow_data: dict[str, Any]
+    ) -> DeviceActivationStatus:
+        """Remember the device activation to wait for."""
+        self._device_flow_data = device_flow_data
+
+        self._user_code = device_flow_data["user_code"]
         visit_url = (
-            self._device_flow_data["verification_uri"]
+            device_flow_data["verification_uri"]
             + "?"
             + urlencode({"user_code": self._user_code, "client_id": self._client_id})
         )
@@ -612,10 +676,9 @@ class Http:
 
         _LOGGER.info("Please visit the following URL: %s", visit_url)
 
-        expires_in_seconds = self._device_flow_data["expires_in"]
-        self._expires_at = datetime.now(timezone.utc) + timedelta(
-            seconds=expires_in_seconds
-        )
+        self._expires_at = datetime.fromisoformat(device_flow_data["expires_at"])
+        if self._expires_at.tzinfo is None:
+            self._expires_at = self._expires_at.replace(tzinfo=timezone.utc)
 
         _LOGGER.info(
             "Waiting for user to authorize the device. Expires at %s",
@@ -628,6 +691,7 @@ class Http:
         if self._expires_at is not None and datetime.timestamp(
             datetime.now(timezone.utc)
         ) > datetime.timestamp(self._expires_at):
+            self._device_manager.set_pending_device_data(None)
             raise TadoException("User took too long to enter key")
 
         # Await the desired interval, before polling the API again
@@ -648,6 +712,7 @@ class Http:
 
         if token_response.status_code == 200:
             self._set_oauth_header(token_response.json())
+            self._device_manager.set_pending_device_data(None)
             return True
 
         # The user has not yet authorized the device, let's continue
@@ -660,7 +725,22 @@ class Http:
             )
             return False
 
+        # A device code can be exchanged once. If another client sharing this
+        # activation got there first, it stored a refresh token we can use.
+        if self._use_token_of_other_client():
+            return True
+
+        self._device_manager.set_pending_device_data(None)
         raise TadoException(f"Login failed. Reason: {token_response.reason}")
+
+    def _use_token_of_other_client(self) -> bool:
+        if not isinstance(self._token_manager, CanManageDeviceActivation):
+            return False
+
+        token = self._token_manager.get_token()
+        return bool(token) and self._refresh_token(
+            refresh_token=token, force_refresh=True
+        )
 
     def device_activation(self) -> None:
         """Activate the device and get the refresh token"""

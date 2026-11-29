@@ -29,12 +29,20 @@ class FileTokenManager(TokenManagerInterface):
         """
         self._token_file_path = token_file_path
         self._token: str | None = saved_refresh_token or None
+        # A given token wins over what is in the file now, but not over what another
+        # process writes into the file later.
+        self._known_mtime = self._file_mtime()
 
     def get_token(self) -> str | None:
-        # The in-memory token is always the newest one this process knows; the file
-        # is only read when there is none, so it can never replace a fresher token.
-        if self._token is None:
-            self._token = self._load_token()
+        # The in-memory token is the newest one this process knows. The file is only
+        # read when there is none, or when another process has written to it since:
+        # tado refresh tokens are single use, so that process holds the valid one.
+        mtime = self._file_mtime()
+        if self._token is None or mtime != self._known_mtime:
+            self._known_mtime = mtime
+            token = self._load_token()
+            if token:
+                self._token = token
         return self._token
 
     def set_oauth_data(self, oauth_data: dict[str, Any]) -> None:
@@ -44,6 +52,14 @@ class FileTokenManager(TokenManagerInterface):
 
         self._token = str(refresh_token)
         self._save_token()
+
+    def _file_mtime(self) -> int | None:
+        if not self._token_file_path:
+            return None
+        try:
+            return os.stat(self._token_file_path).st_mtime_ns
+        except OSError:
+            return None
 
     def _load_token(self) -> str | None:
         if not self._token_file_path or not os.path.exists(self._token_file_path):
@@ -72,6 +88,7 @@ class FileTokenManager(TokenManagerInterface):
             with open(self._token_file_path, "w", encoding="utf-8") as f:
                 json.dump({"refresh_token": self._token}, f)
 
+            self._known_mtime = self._file_mtime()
             _LOGGER.debug("Refresh token saved to %s", self._token_file_path)
         except Exception as e:
             _LOGGER.error("Failed to save refresh token: %s", e)

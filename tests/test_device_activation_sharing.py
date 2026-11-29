@@ -1,0 +1,183 @@
+"""Test sharing a pending device activation between clients."""
+
+import json
+import threading
+import unittest
+from contextlib import contextmanager
+from datetime import datetime, timedelta, timezone
+from typing import Any
+from unittest import mock
+
+import responses
+
+from PyTado.exceptions import TadoException
+from PyTado.http import Http
+from PyTado.token_manager import (
+    CanManageDeviceActivation,
+    DummyDeviceManager,
+    FileTokenManager,
+)
+
+from . import common
+
+AUTHORIZE = "https://login.tado.com/oauth2/device_authorize"
+TOKEN = "https://login.tado.com/oauth2/token"
+
+
+class MemoryManager(FileTokenManager, CanManageDeviceActivation):
+    """Shares pending device data in memory, like a store several clients can reach."""
+
+    def __init__(self, shared: dict[str, Any], lock: threading.Lock) -> None:
+        super().__init__()
+        self._shared = shared
+        self._lock = lock
+
+    @contextmanager
+    def lock_device_activation(self):
+        with self._lock:
+            yield
+
+    def get_pending_device_data(self):
+        return self._shared.get("pending")
+
+    def set_pending_device_data(self, device_data):
+        self._shared["pending"] = device_data
+
+
+def authorize_body(expires_in: int = 300) -> dict[str, Any]:
+    return {
+        "device_code": "XXX_code_XXX",
+        "expires_in": expires_in,
+        "interval": 1,
+        "user_code": "7BQ5ZQ",
+        "verification_uri": "https://login.tado.com/oauth2/device",
+    }
+
+
+@mock.patch("time.sleep", return_value=None)
+class TestDeviceActivationSharing(unittest.TestCase):
+    def setUp(self):
+        self.shared: dict[str, Any] = {}
+        self.lock = threading.Lock()
+        self.authorize = responses.Response(
+            responses.POST, AUTHORIZE, json=authorize_body(), status=200
+        )
+        responses.add(self.authorize)
+        responses.add(
+            responses.POST,
+            TOKEN,
+            json={"access_token": "a", "expires_in": 1000, "refresh_token": "r"},
+            status=200,
+        )
+        responses.add(
+            responses.GET,
+            "https://my.tado.com/api/v2/me",
+            json=json.loads(common.load_fixture("home_1234/my_api_v2_me.json")),
+        )
+        responses.add(
+            responses.GET,
+            "https://my.tado.com/api/v2/homes/1234/",
+            json=json.loads(
+                common.load_fixture("home_1234/tadov2.my_api_v2_home_state.json")
+            ),
+        )
+
+    def manager(self) -> MemoryManager:
+        return MemoryManager(self.shared, self.lock)
+
+    @responses.activate
+    def test_first_client_stores_pending_data(self, _sleep):
+        http = Http(token_manager=self.manager())
+
+        self.assertEqual(http.device_activation_status, "PENDING")
+        self.assertEqual(self.shared["pending"]["device_code"], "XXX_code_XXX")
+        datetime.fromisoformat(self.shared["pending"]["expires_at"])
+
+    @responses.activate
+    def test_second_client_reuses_pending_data(self, _sleep):
+        first = Http(token_manager=self.manager())
+        second = Http(token_manager=self.manager())
+
+        self.assertEqual(self.authorize.call_count, 1)
+        self.assertEqual(first.user_code, second.user_code)
+        self.assertEqual(first.device_verification_url, second.device_verification_url)
+        self.assertEqual(second.device_activation_status, "PENDING")
+
+    @responses.activate
+    def test_expired_pending_data_is_replaced(self, _sleep):
+        self.shared["pending"] = {
+            **authorize_body(),
+            "expires_at": (datetime.now(timezone.utc) - timedelta(seconds=1)).isoformat(),
+        }
+
+        Http(token_manager=self.manager())
+
+        self.assertEqual(self.authorize.call_count, 1)
+        self.assertGreater(
+            datetime.fromisoformat(self.shared["pending"]["expires_at"]),
+            datetime.now(timezone.utc),
+        )
+
+    @responses.activate
+    def test_unusable_pending_data_is_replaced(self, _sleep):
+        self.shared["pending"] = {"expires_at": "garbage"}
+
+        Http(token_manager=self.manager())
+
+        self.assertEqual(self.authorize.call_count, 1)
+
+    @responses.activate
+    def test_activation_clears_pending_data(self, _sleep):
+        http = Http(token_manager=self.manager())
+        http.device_activation()
+
+        self.assertEqual(http.device_activation_status, "COMPLETED")
+        self.assertIsNone(self.shared["pending"])
+
+    @responses.activate
+    def test_expiry_clears_pending_data(self, _sleep):
+        http = Http(token_manager=self.manager())
+        http._expires_at = datetime.now(timezone.utc) - timedelta(seconds=1)
+
+        with self.assertRaises(TadoException):
+            http._check_device_activation()
+
+        self.assertIsNone(self.shared["pending"])
+
+    @responses.activate
+    def test_client_uses_token_of_client_that_finished_first(self, _sleep):
+        manager_b = self.manager()
+        a = Http(token_manager=self.manager())
+        b = Http(token_manager=manager_b)
+
+        a.device_activation()
+        # a used up the device code, so tado refuses it for b ...
+        responses.replace(responses.POST, TOKEN, json={"error": "invalid_grant"}, status=400)
+        # ... but a stored a refresh token that b can use
+        manager_b.set_oauth_data({"refresh_token": "r"})
+
+        with mock.patch.object(Http, "_refresh_token", return_value=True) as refresh:
+            self.assertTrue(b._check_device_activation())
+
+        refresh.assert_called_once_with(refresh_token="r", force_refresh=True)
+
+    @responses.activate
+    def test_failure_without_other_token_raises(self, _sleep):
+        http = Http(token_manager=self.manager())
+        responses.replace(responses.POST, TOKEN, json={"error": "x"}, status=400)
+
+        with self.assertRaises(TadoException):
+            http._check_device_activation()
+
+        self.assertIsNone(self.shared["pending"])
+
+    @responses.activate
+    def test_default_manager_does_not_share(self, _sleep):
+        first = Http()
+        second = Http()
+
+        self.assertEqual(self.authorize.call_count, 2)
+        self.assertIsInstance(first._device_manager, DummyDeviceManager)
+        self.assertEqual(second.device_activation_status, "PENDING")
+        first.device_activation()
+        self.assertEqual(first.device_activation_status, "COMPLETED")
