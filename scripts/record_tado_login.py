@@ -25,9 +25,10 @@ What it does (every step is a real request):
  8. refresh with the first refresh token again    -> error (or success!) for a used token
  9. refresh with a made-up token                  -> error for an unknown token
 
-Nothing secret is written: access tokens, refresh tokens, device and user codes are
-replaced by ``<name:LENGTH>`` placeholders, and so is every other string that
-contains one of them. Look at the file before you share it.
+Nothing secret is recorded. An answer is reduced to its shape when it arrives: for every
+field its name, type and (for strings) length, plus the value of a few fields known
+to be harmless (error codes, ``expires_in``, ``interval``, ...). Tokens and codes are
+never kept, not even for a moment. Look at the file before you share it anyway.
 
 Side effect: it creates one device authorization for the PyTado client id in your
 tado account (like a normal PyTado login) and leaves its last refresh token unused.
@@ -46,44 +47,56 @@ from PyTado.const import CLIENT_ID_DEVICE
 
 _TIMEOUT = 20
 _LOGIN = "https://login.tado.com/oauth2"
-_SECRET_KEYS = ("access_token", "refresh_token", "device_code", "user_code")
+# Fields whose value is kept in the recording; every other field only keeps type and length.
+_PLAIN_KEYS = (
+    "error",
+    "error_description",
+    "expires_in",
+    "interval",
+    "scope",
+    "token_type",
+    "verification_uri",
+)
 _DEVICE_GRANT = "urn:ietf:params:oauth:grant-type:device_code"
 
 
+def describe(body: Any) -> Any:
+    """Reduce an answer to its shape: field names, types, string lengths and plain values."""
+    if not isinstance(body, dict):
+        # not JSON (e.g. an HTML error page): the start of it is enough
+        return {"not_json_start": str(body)[:200]}
+    shape: dict[str, Any] = {}
+    for key, value in body.items():
+        field: dict[str, Any] = {"type": type(value).__name__}
+        if isinstance(value, str):
+            field["length"] = len(value)
+        if key in _PLAIN_KEYS:
+            field["value"] = value
+        shape[key] = field
+    return shape
+
+
 class Recorder:
-    """Sends requests, keeps the answers and hides secrets."""
+    """Sends requests and keeps only the shape of the answers."""
 
     def __init__(self) -> None:
         self.steps: list[dict[str, Any]] = []
-        self._secrets: dict[str, str] = {}  # secret value -> placeholder
-
-    def _remember_secrets(self, body: Any) -> None:
-        if isinstance(body, dict):
-            for key, value in body.items():
-                if key in _SECRET_KEYS and isinstance(value, str) and value:
-                    self._secrets[value] = f"<{key}:{len(value)}>"
-
-    def _hide(self, value: Any) -> Any:
-        if isinstance(value, str):
-            for secret, placeholder in self._secrets.items():
-                value = value.replace(secret, placeholder)
-            return value
-        if isinstance(value, dict):
-            return {k: self._hide(v) for k, v in value.items()}
-        if isinstance(value, list):
-            return [self._hide(v) for v in value]
-        return value
 
     def post(
         self,
         name: str,
         url: str,
         *,
+        grant_type: str | None,
         params: dict[str, str] | None = None,
         form: dict[str, str] | None = None,
         note: str = "",
     ) -> requests.Response:
-        """Send one request and record it. Secrets are hidden when the file is written."""
+        """Send one request and record the shape of the answer.
+
+        What is recorded about the request is given by the caller, never read from
+        ``params`` or ``form``, which can contain tokens.
+        """
         headers = {"Referer": "https://app.tado.com/"}
         data = None
         if form is not None:
@@ -96,34 +109,24 @@ class Recorder:
             body: Any = response.json()
         except ValueError:
             body = response.text
-        self._remember_secrets(body)
 
         self.steps.append(
             {
                 "name": name,
                 "note": note,
-                "request": {
-                    "method": "POST",
-                    "url": url,
-                    # which of the values were sent, never the values
-                    "sent_in_query": sorted(params or {}),
-                    "sent_in_form": sorted(form or {}),
-                    "grant_type": (params or form or {}).get("grant_type"),
-                },
+                "request": {"method": "POST", "url": url, "grant_type": grant_type},
                 "response": {
                     "status": response.status_code,
                     "content_type": response.headers.get("Content-Type"),
                     "retry_after": response.headers.get("Retry-After"),
-                    "body": body,
+                    "body": describe(body),
                 },
             }
         )
         return response
 
     def result(self) -> list[dict[str, Any]]:
-        # hide at the end, when all secrets are known
-        hidden: list[dict[str, Any]] = self._hide(self.steps)
-        return hidden
+        return self.steps
 
 
 def _error_of(response: requests.Response) -> str | None:
@@ -138,6 +141,7 @@ def _device_poll(rec: Recorder, name: str, device_code: str, note: str) -> reque
     return rec.post(
         name,
         f"{_LOGIN}/token",
+        grant_type=_DEVICE_GRANT,
         params={
             "client_id": CLIENT_ID_DEVICE,
             "device_code": device_code,
@@ -151,6 +155,7 @@ def _refresh(rec: Recorder, name: str, token: str, note: str) -> requests.Respon
     return rec.post(
         name,
         f"{_LOGIN}/token",
+        grant_type="refresh_token",
         form={
             "client_id": CLIENT_ID_DEVICE,
             "grant_type": "refresh_token",
@@ -161,12 +166,13 @@ def _refresh(rec: Recorder, name: str, token: str, note: str) -> requests.Respon
 
 
 def record() -> list[dict[str, Any]]:
-    """Run all steps and return the recorded answers (secrets hidden)."""
+    """Run all steps and return the recorded answers (shapes only)."""
     rec = Recorder()
 
     auth = rec.post(
         "1_device_authorize",
         f"{_LOGIN}/device_authorize",
+        grant_type=None,
         form={"client_id": CLIENT_ID_DEVICE, "scope": "offline_access"},
         note="Shape of the answer: field names and types, interval, expires_in.",
     )
@@ -198,7 +204,7 @@ def record() -> list[dict[str, Any]]:
             rec,
             "5_exchange_after_confirmation",
             device["device_code"],
-            "The answer with the token pair (secrets are hidden in the file).",
+            "The answer with the token pair (only its shape is recorded).",
         )
         if poll.status_code == 200:
             break
@@ -240,15 +246,13 @@ def record() -> list[dict[str, Any]]:
 
 
 def summarize(steps: list[dict[str, Any]]) -> str:
-    """A few lines for the person who ran the script."""
+    """A few lines for the person who ran the script: status and error or field names."""
     lines = []
     for step in steps:
         response = step["response"]
         body = response["body"]
-        if isinstance(body, dict):
-            what = body.get("error") or "keys: " + ", ".join(sorted(body))
-        else:
-            what = repr(body)[:60]
+        error = body.get("error", {}).get("value")
+        what = error or "fields: " + ", ".join(sorted(body))
         lines.append(f"{step['name']:<34} {response['status']}  {what}")
     return "\n".join(lines)
 
@@ -263,7 +267,7 @@ def main() -> int:
         json.dump(steps, f, indent=2, sort_keys=True)
         f.write("\n")
 
-    print(f"\nWritten to {args.output} (secrets are hidden, please check it anyway).\n")
+    print(f"\nWritten to {args.output} (only the shape of the answers, please check it anyway).\n")
     print(summarize(steps))
     return 0
 

@@ -84,7 +84,7 @@ class TestRecordTadoLogin(unittest.TestCase):
         self.assertEqual(steps["2_exchange_before_confirmation"]["status"], 400)
         self.assertEqual(
             steps["2_exchange_before_confirmation"]["body"],
-            {"error": "authorization_pending"},
+            {"error": {"type": "str", "length": 21, "value": "authorization_pending"}},
         )
         self.assertEqual(steps["5_exchange_after_confirmation"]["status"], 200)
         self.assertEqual(steps["6_exchange_used_device_code"]["status"], 400)
@@ -98,9 +98,25 @@ class TestRecordTadoLogin(unittest.TestCase):
         for token in self.fake.issued_secrets():
             self.assertNotIn(token, text)
         self.assertNotIn("7BQ5ZQ", text)  # the user code
-        self.assertIn("<user_code:6>", text)
-        self.assertIn("<refresh_token:16>", text)
-        self.assertIn("<device_code:16>", text)
+
+    def test_records_the_shape_of_the_answers(self) -> None:
+        steps = {s["name"]: s["response"]["body"] for s in self.record()}
+
+        self.assertEqual(
+            steps["5_exchange_after_confirmation"],
+            {
+                "access_token": {"type": "str", "length": 16},
+                "expires_in": {"type": "int", "value": 600},
+                "refresh_token": {"type": "str", "length": 16},
+            },
+        )
+        self.assertEqual(
+            steps["8_refresh_with_used_token"],
+            {"error": {"type": "str", "length": 13, "value": "invalid_grant"}},
+        )
+        self.assertEqual(
+            steps["1_device_authorize"]["interval"], {"type": "float", "value": 0.1}
+        )
 
     def test_summary_names_every_step(self) -> None:
         steps = self.record()
