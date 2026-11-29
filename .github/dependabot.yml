@@ -1,5 +1,6 @@
 version: 2
 updates:
+  # --- master (default branch) ---
   - package-ecosystem: "pip"
     directory: "/" # Location of your Python project
     schedule:
@@ -8,3 +9,39 @@ updates:
     directory: "/" # Location of your GitHub Actions workflows
     schedule:
       interval: "weekly"
+
+  # --- support/0.19 ---
+  # Config is only read from the default branch; target-branch makes
+  # Dependabot open version-update PRs against the support branch.
+  - package-ecosystem: "pip"
+    directory: "/"
+    target-branch: "support/0.19"
+    schedule:
+      interval: "weekly"
+    labels: ["dependencies", "support/0.19"]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    target-branch: "support/0.19"
+    schedule:
+      interval: "weekly"
+    labels: ["dependencies", "support/0.19"]
+
+  # --- support/0.18 ---
+  - package-ecosystem: "pip"
+    directory: "/"
+    target-branch: "support/0.18"
+    schedule:
+      interval: "weekly"
+    labels: ["dependencies", "support/0.18"]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    target-branch: "support/0.18"
+    schedule:
+      interval: "weekly"
+    labels: ["dependencies", "support/0.18"]
