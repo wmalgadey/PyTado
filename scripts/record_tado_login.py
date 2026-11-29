@@ -7,9 +7,11 @@ refresh tokens are single use, ...). This script asks the real server and writes
 the answers, so those assumptions can be checked and the fake can be built from them.
 
 It needs a real tado account: you confirm the device in a browser. Run it yourself,
-on your own computer:
+on your own computer, from the root of the repository:
 
-    python scripts/record_tado_login.py [--output recording.json]
+    poetry run python scripts/record_tado_login.py [--output recording.json]
+
+(or ``PYTHONPATH=. python scripts/record_tado_login.py`` with ``requests`` installed).
 
 What it does (every step is a real request):
 
