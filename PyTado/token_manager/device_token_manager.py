@@ -5,6 +5,7 @@ import logging
 import os
 import sys
 import tempfile
+import threading
 import time
 from collections.abc import Generator
 from contextlib import contextmanager
@@ -13,11 +14,6 @@ from typing import Any
 from PyTado.exceptions import TadoException
 from PyTado.token_manager.can_manage_device_activation import CanManageDeviceActivation
 from PyTado.token_manager.file_token_manager import FileTokenManager
-
-if sys.platform == "win32":  # pragma: no cover
-    import msvcrt
-else:
-    import fcntl
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -41,6 +37,8 @@ def _exclusive_lock(path: str) -> Generator[None, None, None]:
     """Hold an exclusive lock on a file until the block ends; blocks until it is free."""
     with open(path, "a+b") as f:
         if sys.platform == "win32":  # pragma: no cover
+            import msvcrt  # only here, so importing PyTado needs no lock backend
+
             f.seek(0)
             while True:
                 try:
@@ -54,6 +52,8 @@ def _exclusive_lock(path: str) -> Generator[None, None, None]:
                 f.seek(0)
                 msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
         else:
+            import fcntl  # only here, so importing PyTado needs no lock backend
+
             fcntl.flock(f.fileno(), fcntl.LOCK_EX)
             try:
                 yield
@@ -92,14 +92,26 @@ class DeviceTokenManager(FileTokenManager, CanManageDeviceActivation):
         )
         self._pending_file_path = os.path.join(self._data_dir, "pending_device.json")
         self._lock_file_path = os.path.join(self._data_dir, "device.lock")
+        self._lock_state = threading.local()
 
         _LOGGER.debug("Using data directory %s", self._data_dir)
 
     @contextmanager
     def lock_device_activation(self) -> Generator[None, None, None]:
+        # A file lock blocks even the thread that holds it, so the thread that
+        # already holds it just goes on (the client refreshes the token while it
+        # holds the lock to finish an activation).
+        if getattr(self._lock_state, "held", False):
+            yield
+            return
+
         os.makedirs(self._data_dir, mode=0o700, exist_ok=True)
         with _exclusive_lock(self._lock_file_path):
-            yield
+            self._lock_state.held = True
+            try:
+                yield
+            finally:
+                self._lock_state.held = False
 
     def get_pending_device_data(self) -> dict[str, Any] | None:
         try:
@@ -124,17 +136,42 @@ class DeviceTokenManager(FileTokenManager, CanManageDeviceActivation):
             return
 
         try:
-            os.makedirs(self._data_dir, mode=0o700, exist_ok=True)
-            # Write a temp file and rename it, so a reader never sees half a file.
-            fd, tmp_path = tempfile.mkstemp(dir=self._data_dir, prefix="pending_")
-            try:
-                with os.fdopen(fd, "w", encoding="utf-8") as f:
-                    json.dump(device_data, f)
-                os.replace(tmp_path, self._pending_file_path)
-            except BaseException:
-                if os.path.exists(tmp_path):
-                    os.remove(tmp_path)
-                raise
+            self._write_private_json(self._pending_file_path, device_data)
         except OSError as e:
             _LOGGER.error("Failed to save pending device data: %s", e)
             raise TadoException(f"Failed to save pending device data: {e}") from e
+
+    def _save_token(self) -> None:
+        """Save the refresh token readable for this user only, replacing the file at once."""
+        if not self._token:
+            return
+
+        try:
+            self._known_mtime = self._write_private_json(
+                self._token_file_path or "", {"refresh_token": self._token}
+            )
+            _LOGGER.debug("Refresh token saved to %s", self._token_file_path)
+        except OSError as e:
+            _LOGGER.error("Failed to save refresh token: %s", e)
+            raise TadoException(f"Failed to save refresh token: {e}") from e
+
+    def _write_private_json(self, path: str, data: dict[str, Any]) -> int:
+        """Write a file only this user can read, and replace the old one in one step.
+
+        A reader sees either the old or the new file, never half of one. Returns the
+        modification time of the file that was written.
+        """
+        os.makedirs(self._data_dir, mode=0o700, exist_ok=True)
+        # mkstemp creates the file with mode 0600
+        fd, tmp_path = tempfile.mkstemp(dir=self._data_dir, prefix="tmp_")
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                json.dump(data, f)
+                f.flush()
+                mtime = os.fstat(f.fileno()).st_mtime_ns
+            os.replace(tmp_path, path)
+        except BaseException:
+            if os.path.exists(tmp_path):
+                os.remove(tmp_path)
+            raise
+        return mtime

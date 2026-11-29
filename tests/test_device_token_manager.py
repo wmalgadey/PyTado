@@ -56,6 +56,83 @@ class TestDeviceTokenManager(unittest.TestCase):
         mode = os.stat(os.path.join(self.dir, "pending_device.json")).st_mode
         self.assertEqual(stat.S_IMODE(mode), 0o600)
 
+    @unittest.skipIf(sys.platform == "win32", "POSIX permissions")
+    def test_token_file_and_directory_are_private(self):
+        old = os.umask(0o022)
+        self.addCleanup(os.umask, old)
+        manager = DeviceTokenManager(self.dir, saved_refresh_token="r")
+        manager.set_oauth_data({"refresh_token": "r2"})
+
+        self.assertEqual(
+            stat.S_IMODE(os.stat(os.path.join(self.dir, "device_token.json")).st_mode),
+            0o600,
+        )
+        self.assertEqual(stat.S_IMODE(os.stat(self.dir).st_mode), 0o700)
+
+    def test_token_is_replaced_atomically(self):
+        manager = DeviceTokenManager(self.dir)
+        manager.set_oauth_data({"refresh_token": "a"})
+        inode = os.stat(manager._token_file_path).st_ino
+        manager.set_oauth_data({"refresh_token": "b"})
+
+        self.assertNotEqual(os.stat(manager._token_file_path).st_ino, inode)
+        self.assertEqual(DeviceTokenManager(self.dir).get_token(), "b")
+        self.assertEqual(
+            sorted(os.listdir(self.dir)), ["device_token.json"]
+        )  # no temp files left
+
+    def test_token_write_failure_raises_tado_exception(self):
+        with mock.patch("os.replace", side_effect=OSError("disk full")):
+            with self.assertRaises(TadoException):
+                self.manager.set_oauth_data({"refresh_token": "r"})
+        self.assertEqual(
+            [f for f in os.listdir(self.dir) if f.startswith("tmp_")], []
+        )
+
+    def test_own_write_is_not_reloaded(self):
+        self.manager.set_oauth_data({"refresh_token": "r"})
+        with mock.patch.object(self.manager, "_load_token") as load:
+            self.assertEqual(self.manager.get_token(), "r")
+        load.assert_not_called()
+
+    def test_lock_is_reentrant_for_the_holding_thread(self):
+        done = threading.Event()
+
+        def run():
+            with self.manager.lock_device_activation():
+                with self.manager.lock_device_activation():
+                    pass
+            done.set()
+
+        threading.Thread(target=run, daemon=True).start()
+        self.assertTrue(done.wait(5), "deadlock")
+
+    def test_lock_still_excludes_other_threads_after_nested_use(self):
+        with self.manager.lock_device_activation():
+            with self.manager.lock_device_activation():
+                pass
+            entered = threading.Event()
+
+            def other():
+                with DeviceTokenManager(self.dir).lock_device_activation():
+                    entered.set()
+
+            thread = threading.Thread(target=other, daemon=True)
+            thread.start()
+            self.assertFalse(entered.wait(0.3))  # still held by this thread
+        self.assertTrue(entered.wait(5))
+
+    def test_import_needs_no_lock_backend(self):
+        """fcntl is only needed once the lock is used."""
+        import importlib
+        import sys as _sys
+
+        with mock.patch.dict(_sys.modules, {"fcntl": None, "msvcrt": None}):
+            module = importlib.reload(
+                importlib.import_module("PyTado.token_manager.device_token_manager")
+            )
+        self.assertTrue(hasattr(module, "DeviceTokenManager"))
+
     def test_pending_data_and_token_do_not_overwrite_each_other(self):
         self.manager.set_oauth_data({"refresh_token": "r"})
         self.manager.set_pending_device_data({"device_code": "d"})
