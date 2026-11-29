@@ -401,6 +401,29 @@ class TestHttp(unittest.TestCase):
             manager.set_oauth_data.call_args.args[0]["refresh_token"], "another_value"
         )
 
+    @responses.activate
+    def test_falsey_custom_token_manager_is_still_used(self):
+        """A manager that is falsey (e.g. defines __bool__) must not be replaced."""
+
+        class FalseyManager(TokenManagerInterface):
+            def __init__(self):
+                self.data = []
+
+            def __bool__(self):
+                return False
+
+            def get_token(self):
+                return "stored"
+
+            def set_oauth_data(self, oauth_data):
+                self.data.append(oauth_data)
+
+        manager = FalseyManager()
+        http = Http(token_manager=manager)
+
+        self.assertIs(http._token_manager, manager)
+        self.assertEqual(len(manager.data), 1)
+
     def test_token_manager_excludes_file_and_token_arguments(self):
         manager = mock.Mock(spec=TokenManagerInterface)
         for kwargs in ({"token_file_path": "x"}, {"saved_refresh_token": "x"}):

@@ -222,7 +222,9 @@ class Http:
         self._rate_limit: dict[str, str] = {}
         self._x_api: bool | None = None
         self._token_manager: TokenManagerInterface = (
-            token_manager or FileTokenManager(token_file_path, saved_refresh_token)
+            FileTokenManager(token_file_path, saved_refresh_token)
+            if token_manager is None
+            else token_manager
         )
         self._client_id = client_id or CLIENT_ID_DEVICE
         self._token_update_callback = token_update_callback
