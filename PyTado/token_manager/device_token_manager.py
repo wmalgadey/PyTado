@@ -14,7 +14,7 @@ from PyTado.exceptions import TadoException
 from PyTado.token_manager.can_manage_device_activation import CanManageDeviceActivation
 from PyTado.token_manager.file_token_manager import FileTokenManager
 
-if sys.platform == "win32":
+if sys.platform == "win32":  # pragma: no cover
     import msvcrt
 else:
     import fcntl
@@ -27,9 +27,9 @@ _APP_NAME = "PyTado"
 def default_data_dir() -> str:
     """Per-user directory for data of the current platform."""
     home = os.path.expanduser("~")
-    if sys.platform == "win32":
+    if sys.platform == "win32":  # pragma: no cover
         base = os.environ.get("LOCALAPPDATA") or os.path.join(home, "AppData", "Local")
-    elif sys.platform == "darwin":
+    elif sys.platform == "darwin":  # pragma: no cover
         base = os.path.join(home, "Library", "Application Support")
     else:
         base = os.environ.get("XDG_DATA_HOME") or os.path.join(home, ".local", "share")
@@ -40,7 +40,7 @@ def default_data_dir() -> str:
 def _exclusive_lock(path: str) -> Generator[None, None, None]:
     """Hold an exclusive lock on a file until the block ends; blocks until it is free."""
     with open(path, "a+b") as f:
-        if sys.platform == "win32":
+        if sys.platform == "win32":  # pragma: no cover
             f.seek(0)
             while True:
                 try:
