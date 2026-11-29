@@ -28,19 +28,25 @@ TOKEN = "https://login.tado.com/oauth2/token"
 class MemoryManager(FileTokenManager, CanManageDeviceActivation):
     """Shares pending device data in memory, like a store several clients can reach."""
 
-    def __init__(self, shared: dict[str, Any], lock: threading.Lock) -> None:
+    def __init__(self, shared: dict[str, Any], lock: threading.RLock) -> None:
         super().__init__()
         self._shared = shared
         self._lock = lock
 
+    depth = 0
+
     @property
     def locked(self) -> bool:
-        return self._lock.locked()
+        return self.depth > 0
 
     @contextmanager
     def lock_device_activation(self):
         with self._lock:
-            yield
+            self.depth += 1
+            try:
+                yield
+            finally:
+                self.depth -= 1
 
     def get_pending_device_data(self):
         return self._shared.get("pending")
@@ -63,7 +69,7 @@ def authorize_body(expires_in: int = 300) -> dict[str, Any]:
 class TestDeviceActivationSharing(unittest.TestCase):
     def setUp(self):
         self.shared: dict[str, Any] = {}
-        self.lock = threading.Lock()
+        self.lock = threading.RLock()
         self.authorize = responses.Response(
             responses.POST, AUTHORIZE, json=authorize_body(), status=200
         )
@@ -291,3 +297,62 @@ class TestDeviceActivationSharing(unittest.TestCase):
         with self.assertRaises(TadoException):
             http._check_device_activation()
         self.assertEqual(self.shared["pending"], newer)
+
+    @responses.activate
+    def test_token_refresh_runs_under_the_lock(self, _sleep):
+        manager = self.manager()
+        http = Http(token_manager=manager)
+        states = []
+
+        def token(request):
+            states.append(manager.locked)
+            return (200, {}, json.dumps({"access_token": "a", "expires_in": 1000, "refresh_token": "r2"}))
+
+        responses.remove(responses.POST, TOKEN)
+        responses.add_callback(responses.POST, TOKEN, callback=token)
+        manager.set_oauth_data({"refresh_token": "r"})
+
+        self.assertTrue(http._refresh_token(force_refresh=True))
+
+        self.assertEqual(states, [True])
+
+    @responses.activate
+    def test_refresh_uses_token_stored_while_waiting_for_the_lock(self, _sleep):
+        manager = self.manager()
+        http = Http(token_manager=manager)
+        sent = []
+
+        def token(request):
+            sent.append(request.body)
+            return (200, {}, json.dumps({"access_token": "a", "expires_in": 1000, "refresh_token": "r3"}))
+
+        responses.remove(responses.POST, TOKEN)
+        responses.add_callback(responses.POST, TOKEN, callback=token)
+        manager.set_oauth_data({"refresh_token": "newest"})
+
+        http._refresh_token(refresh_token="stale", force_refresh=True)
+
+        self.assertIn("refresh_token=newest", sent[0])
+
+    @responses.activate
+    def test_fallback_refresh_does_not_deadlock_on_the_held_lock(self, _sleep):
+        """The fallback refreshes the token while it holds the lock itself."""
+        manager = self.manager()
+        http = Http(token_manager=manager)
+        responses.replace(responses.POST, TOKEN, json={"error": "invalid_grant"}, status=400)
+        manager.set_oauth_data({"refresh_token": "r"})
+        result = []
+
+        def run():
+            with mock.patch.object(Http, "_refresh_token", wraps=http._refresh_token):
+                try:
+                    http._check_device_activation()
+                except TadoException:
+                    result.append("raised")
+
+        thread = threading.Thread(target=run, daemon=True)
+        thread.start()
+        thread.join(5)
+
+        self.assertFalse(thread.is_alive(), "deadlock")
+        self.assertEqual(result, ["raised"])

@@ -520,8 +520,12 @@ class Http:
         # The expiry check runs again under the lock, so the threads that waited
         # use the token the first thread got instead of refreshing with the
         # refresh token it just used up (tado answers that with HTTP 400).
-        with self._refresh_lock:
-            return self._refresh_token_locked(refresh_token, force_refresh)
+        # Clients in other processes that share the token are kept apart by the
+        # device manager's lock (always taken first, so the order is the same
+        # everywhere). It may already be held by this thread.
+        with self._device_manager.lock_device_activation():
+            with self._refresh_lock:
+                return self._refresh_token_locked(refresh_token, force_refresh)
 
     def _refresh_token_locked(
         self, refresh_token: str | None, force_refresh: bool
@@ -534,7 +538,9 @@ class Http:
         data = {
             "client_id": self._client_id,
             "grant_type": "refresh_token",
-            "refresh_token": refresh_token or self._token_manager.get_token(),
+            # Read again: a client in another process may have rotated the token
+            # while this one waited for the lock.
+            "refresh_token": self._token_manager.get_token() or refresh_token,
         }
         self._session.close()
         self._session = self._create_session()

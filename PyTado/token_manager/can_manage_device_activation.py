@@ -19,7 +19,11 @@ class CanManageDeviceActivation(ABC):
         """Return a context manager that holds an exclusive lock while it is entered.
 
         Used around "check for pending data, otherwise request a new activation",
-        so that two clients can't both request one. Must block until the lock is free.
+        so that two clients can't both request one, and around every refresh of the
+        token, so that two processes don't use the same single-use refresh token.
+        Must block until the lock is free, and must be re-entrant for the thread that
+        holds it (the client refreshes the token while it holds the lock to finish an
+        activation).
         """
 
     @abstractmethod
