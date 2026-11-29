@@ -8,6 +8,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 from unittest import mock
 
+import requests
 import responses
 
 from PyTado.exceptions import TadoException
@@ -181,3 +182,45 @@ class TestDeviceActivationSharing(unittest.TestCase):
         self.assertEqual(second.device_activation_status, "PENDING")
         first.device_activation()
         self.assertEqual(first.device_activation_status, "COMPLETED")
+
+    @responses.activate
+    def test_pending_data_with_naive_expiry_is_used(self, _sleep):
+        naive = datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(minutes=5)
+        self.shared["pending"] = {**authorize_body(), "expires_at": naive.isoformat()}
+
+        http = Http(token_manager=self.manager())
+
+        self.assertEqual(self.authorize.call_count, 0)
+        self.assertEqual(http.user_code, "7BQ5ZQ")
+
+    @responses.activate
+    def test_authorize_error_raises(self, _sleep):
+        for kwargs in (
+            {"status": 500, "json": {}},
+            {"body": requests.exceptions.ConnectionError("down")},
+        ):
+            with self.subTest(kwargs=kwargs):
+                responses.replace(responses.POST, AUTHORIZE, **kwargs)
+                with self.assertRaises(TadoException):
+                    Http(token_manager=self.manager())
+                self.assertNotIn("pending", self.shared)
+
+    @responses.activate
+    def test_poll_connection_error_raises(self, _sleep):
+        http = Http(token_manager=self.manager())
+        responses.replace(
+            responses.POST, TOKEN, body=requests.exceptions.ConnectionError("down")
+        )
+
+        with self.assertRaises(TadoException):
+            http._check_device_activation()
+
+    @responses.activate
+    def test_authorization_pending_keeps_polling(self, _sleep):
+        http = Http(token_manager=self.manager())
+        responses.replace(
+            responses.POST, TOKEN, json={"error": "authorization_pending"}, status=400
+        )
+
+        self.assertFalse(http._check_device_activation())
+        self.assertIsNotNone(self.shared["pending"])
