@@ -33,6 +33,10 @@ class MemoryManager(FileTokenManager, CanManageDeviceActivation):
         self._shared = shared
         self._lock = lock
 
+    @property
+    def locked(self) -> bool:
+        return self._lock.locked()
+
     @contextmanager
     def lock_device_activation(self):
         with self._lock:
@@ -224,3 +228,66 @@ class TestDeviceActivationSharing(unittest.TestCase):
 
         self.assertFalse(http._check_device_activation())
         self.assertIsNotNone(self.shared["pending"])
+
+    @responses.activate
+    def test_pending_data_with_wrong_field_types_is_replaced(self, _sleep):
+        self.shared["pending"] = {
+            **authorize_body(),
+            "verification_uri": 42,
+            "expires_at": (datetime.now(timezone.utc) + timedelta(minutes=5)).isoformat(),
+        }
+
+        http = Http(token_manager=self.manager())
+
+        self.assertEqual(self.authorize.call_count, 1)
+        self.assertEqual(http.device_activation_status, "PENDING")
+
+    @responses.activate
+    def test_token_exchange_runs_under_the_lock_but_sleep_does_not(self, sleep):
+        manager = self.manager()
+        http = Http(token_manager=manager)
+        states = {}
+        sleep.side_effect = lambda *_: states.setdefault("sleep", manager.locked)
+
+        def token(request):
+            states["exchange"] = manager.locked
+            return (200, {}, json.dumps({"access_token": "a", "expires_in": 1000, "refresh_token": "r"}))
+
+        responses.remove(responses.POST, TOKEN)
+        responses.add_callback(responses.POST, TOKEN, callback=token)
+
+        http._check_device_activation()
+
+        self.assertFalse(states["sleep"])
+        self.assertTrue(states["exchange"])
+
+    @responses.activate
+    def test_expired_client_still_uses_token_of_finished_client(self, _sleep):
+        manager = self.manager()
+        http = Http(token_manager=manager)
+        http._expires_at = datetime.now(timezone.utc) - timedelta(seconds=1)
+        manager.set_oauth_data({"refresh_token": "r"})
+
+        with mock.patch.object(Http, "_refresh_token", return_value=True) as refresh:
+            self.assertTrue(http._check_device_activation())
+
+        refresh.assert_called_once_with(refresh_token="r", force_refresh=True)
+
+    @responses.activate
+    def test_does_not_clear_activation_of_another_client(self, _sleep):
+        http = Http(token_manager=self.manager())
+        newer = {**self.shared["pending"], "device_code": "NEWER"}
+
+        # expired
+        self.shared["pending"] = newer
+        http._expires_at = datetime.now(timezone.utc) - timedelta(seconds=1)
+        with self.assertRaises(TadoException):
+            http._check_device_activation()
+        self.assertEqual(self.shared["pending"], newer)
+
+        # refused by tado
+        http._expires_at = datetime.now(timezone.utc) + timedelta(minutes=5)
+        responses.replace(responses.POST, TOKEN, json={"error": "x"}, status=400)
+        with self.assertRaises(TadoException):
+            http._check_device_activation()
+        self.assertEqual(self.shared["pending"], newer)

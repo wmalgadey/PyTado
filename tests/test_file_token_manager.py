@@ -75,3 +75,29 @@ class TestFileTokenManager(unittest.TestCase):
             f.write("not json")
         with self.assertRaises(TadoException):
             FileTokenManager(self.path).get_token()
+
+    def test_failed_reload_is_retried(self):
+        manager = FileTokenManager(self.path)
+        manager.set_oauth_data({"refresh_token": "old"})
+        with open(self.path, "w", encoding="utf-8") as f:
+            f.write("not json")
+        os.utime(self.path, ns=(1, time.time_ns() + 10**9))
+
+        with self.assertRaises(TadoException):
+            manager.get_token()
+        with self.assertRaises(TadoException):  # still not marked as read
+            manager.get_token()
+
+        with open(self.path, "w", encoding="utf-8") as f:
+            json.dump({"refresh_token": "rotated"}, f)
+        os.utime(self.path, ns=(1, time.time_ns() + 2 * 10**9))
+        self.assertEqual(manager.get_token(), "rotated")
+
+    def test_known_version_is_the_one_that_was_written(self):
+        manager = FileTokenManager(self.path)
+        manager.set_oauth_data({"refresh_token": "mine"})
+        # another process rotates right after our write, before anything stats the file
+        with open(self.path, "w", encoding="utf-8") as f:
+            json.dump({"refresh_token": "theirs"}, f)
+        os.utime(self.path, ns=(1, time.time_ns() + 10**9))
+        self.assertEqual(manager.get_token(), "theirs")

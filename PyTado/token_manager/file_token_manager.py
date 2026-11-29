@@ -39,8 +39,10 @@ class FileTokenManager(TokenManagerInterface):
         # tado refresh tokens are single use, so that process holds the valid one.
         mtime = self._file_mtime()
         if self._token is None or mtime != self._known_mtime:
-            self._known_mtime = mtime
             token = self._load_token()
+            # Only remember the file version once it was read successfully, so an
+            # unreadable file is tried again on the next call.
+            self._known_mtime = mtime
             if token:
                 self._token = token
         return self._token
@@ -52,6 +54,12 @@ class FileTokenManager(TokenManagerInterface):
 
         self._token = str(refresh_token)
         self._save_token()
+
+    def _mtime_of(self, f: Any) -> int | None:
+        try:
+            return os.fstat(f.fileno()).st_mtime_ns
+        except (OSError, ValueError, AttributeError):
+            return self._file_mtime()
 
     def _file_mtime(self) -> int | None:
         if not self._token_file_path:
@@ -87,8 +95,10 @@ class FileTokenManager(TokenManagerInterface):
 
             with open(self._token_file_path, "w", encoding="utf-8") as f:
                 json.dump({"refresh_token": self._token}, f)
-
-            self._known_mtime = self._file_mtime()
+                f.flush()
+                # The version of the file we just wrote, taken from the open file: a
+                # stat by path could already see a write of another process.
+                self._known_mtime = self._mtime_of(f)
             _LOGGER.debug("Refresh token saved to %s", self._token_file_path)
         except Exception as e:
             _LOGGER.error("Failed to save refresh token: %s", e)

@@ -604,9 +604,9 @@ class Http:
         try:
             expires_at = datetime.fromisoformat(device_flow_data["expires_at"])
             usable = all(
-                device_flow_data.get(key)
+                isinstance(device_flow_data.get(key), str) and device_flow_data[key]
                 for key in ("device_code", "user_code", "verification_uri")
-            )
+            ) and isinstance(device_flow_data.get("interval", 0), (int, float))
         except (KeyError, TypeError, ValueError):
             usable = False
 
@@ -691,49 +691,73 @@ class Http:
         if self._expires_at is not None and datetime.timestamp(
             datetime.now(timezone.utc)
         ) > datetime.timestamp(self._expires_at):
-            self._device_manager.set_pending_device_data(None)
+            # Another client may have finished this activation in the meantime.
+            with self._device_manager.lock_device_activation():
+                if self._use_token_of_other_client():
+                    return True
+                self._clear_own_pending_device_data()
             raise TadoException("User took too long to enter key")
 
-        # Await the desired interval, before polling the API again
+        # Await the desired interval, before polling the API again. This is done
+        # outside the lock, so other clients are not blocked while this one sleeps.
         time.sleep(self._device_flow_data.get("interval", 0))
 
-        try:
-            token_response = self._session.request(
-                method="post",
-                url="https://login.tado.com/oauth2/token",
-                params={
-                    "client_id": self._client_id,
-                    "device_code": self._device_flow_data["device_code"],
-                    "grant_type": "urn:ietf:params:oauth:grant-type:device_code",
-                },
-            )
-        except requests.exceptions.ConnectionError as e:
-            raise TadoException(e) from e
+        # A device code can be exchanged once and the refresh token it returns is
+        # stored right away. Doing both under the lock means a client that comes
+        # second always finds the token of the first one.
+        with self._device_manager.lock_device_activation():
+            try:
+                token_response = self._session.request(
+                    method="post",
+                    url="https://login.tado.com/oauth2/token",
+                    params={
+                        "client_id": self._client_id,
+                        "device_code": self._device_flow_data["device_code"],
+                        "grant_type": "urn:ietf:params:oauth:grant-type:device_code",
+                    },
+                )
+            except requests.exceptions.ConnectionError as e:
+                raise TadoException(e) from e
 
-        if token_response.status_code == 200:
-            self._set_oauth_header(token_response.json())
-            self._device_manager.set_pending_device_data(None)
-            return True
+            if token_response.status_code == 200:
+                self._set_oauth_header(token_response.json())
+                self._clear_own_pending_device_data()
+                return True
 
-        # The user has not yet authorized the device, let's continue
-        if (
-            token_response.status_code == 400
-            and token_response.json()["error"] == "authorization_pending"
+            # The user has not yet authorized the device, let's continue
+            if (
+                token_response.status_code == 400
+                and token_response.json()["error"] == "authorization_pending"
+            ):
+                _LOGGER.info(
+                    "Authorization pending, waiting for user to authorize. Continue polling."
+                )
+                return False
+
+            # If another client sharing this activation got there first, it stored
+            # a refresh token we can use.
+            if self._use_token_of_other_client():
+                return True
+
+            self._clear_own_pending_device_data()
+            raise TadoException(f"Login failed. Reason: {token_response.reason}")
+
+    def _clear_own_pending_device_data(self) -> None:
+        """Forget the shared activation, unless another client replaced it.
+
+        The caller holds the device activation lock.
+        """
+        pending = self._device_manager.get_pending_device_data()
+        if pending and pending.get("device_code") == self._device_flow_data.get(
+            "device_code"
         ):
-            _LOGGER.info(
-                "Authorization pending, waiting for user to authorize. Continue polling."
-            )
-            return False
-
-        # A device code can be exchanged once. If another client sharing this
-        # activation got there first, it stored a refresh token we can use.
-        if self._use_token_of_other_client():
-            return True
-
-        self._device_manager.set_pending_device_data(None)
-        raise TadoException(f"Login failed. Reason: {token_response.reason}")
+            self._device_manager.set_pending_device_data(None)
 
     def _use_token_of_other_client(self) -> bool:
+        """Finish the activation with the token another client stored.
+
+        The caller holds the device activation lock.
+        """
         if not isinstance(self._token_manager, CanManageDeviceActivation):
             return False
 
