@@ -11,6 +11,7 @@ import requests
 import PyTado.interface.api as API
 from PyTado.exceptions import TadoException
 from PyTado.http import DeviceActivationStatus, Http
+from PyTado.token_manager import TokenManagerInterface
 
 F = TypeVar("F", bound=Callable[..., Any])  # Type variable for function
 
@@ -60,6 +61,7 @@ class Tado:
         user_agent: str | None = None,
         client_id: str | None = None,
         token_update_callback: Callable[[str], None] | None = None,
+        token_manager: TokenManagerInterface | None = None,
     ):
         """
         Initializes the interface class.
@@ -78,6 +80,9 @@ class Tado:
                 from PyTado.const. Pass a custom value instead of patching the module global.
             token_update_callback (Callable[[str], None] | None): Called with the new refresh
                 token every time tado rotates it, so callers can store it at once.
+            token_manager (TokenManagerInterface | None): Custom way to store and load the
+                refresh token. Can't be used together with token_file_path or
+                saved_refresh_token.
         """
 
         self._http = Http(
@@ -88,6 +93,7 @@ class Tado:
             user_agent=user_agent,
             client_id=client_id,
             token_update_callback=token_update_callback,
+            token_manager=token_manager,
         )
         self._api: API.Tado | API.TadoX | None = None
         self._debug = debug

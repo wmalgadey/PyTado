@@ -5,16 +5,12 @@ Do all the API HTTP heavy lifting in this file
 import enum
 import json
 import logging
-import os
 import pprint
 import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
-from json import dump as json_dump
-from json import load as json_load
-from pathlib import Path
 from typing import Any
 from urllib.parse import urlencode
 
@@ -31,6 +27,7 @@ from PyTado.exceptions import (
     TadoWrongCredentialsException,
 )
 from PyTado.logger import Logger
+from PyTado.token_manager import FileTokenManager, TokenManagerInterface
 
 _LOGGER = Logger(__name__)
 
@@ -139,7 +136,6 @@ class Http:
     _username: str
     _password: str
     _id: int
-    _token_refresh: str | None = None
     _x_api: bool | None = None
     _user_code: str | None = None
     _device_verification_url: str | None = None
@@ -157,6 +153,7 @@ class Http:
         user_agent: str | None = None,
         client_id: str | None = None,
         token_update_callback: Callable[[str], None] | None = None,
+        token_manager: TokenManagerInterface | None = None,
     ) -> None:
         """
         Initialize the HTTP client for interacting with the Tado API.
@@ -181,6 +178,11 @@ class Http:
         Returns:
             None
         """
+
+        if token_manager is not None and (token_file_path or saved_refresh_token):
+            raise ValueError(
+                "Cannot provide both token_manager and token_file_path/saved_refresh_token."
+            )
 
         if debug:
             _LOGGER.setLevel(logging.DEBUG)
@@ -217,19 +219,21 @@ class Http:
         self._expires_at: datetime | None = None
 
         self._id: int | None = None
-        self._token_refresh: str | None = None
         self._rate_limit: dict[str, str] = {}
         self._x_api: bool | None = None
-        self._token_file_path = token_file_path
+        self._token_manager: TokenManagerInterface = (
+            token_manager or FileTokenManager(token_file_path, saved_refresh_token)
+        )
         self._client_id = client_id or CLIENT_ID_DEVICE
         self._token_update_callback = token_update_callback
 
         self._session.mount("https://", self._http_adapter)
         self._session.mount("http://", self._http_adapter)
 
-        if saved_refresh_token or self._load_token():
+        stored_refresh_token = self._token_manager.get_token()
+        if stored_refresh_token:
             if self._refresh_token(
-                refresh_token=saved_refresh_token, force_refresh=True
+                refresh_token=stored_refresh_token, force_refresh=True
             ):
                 # The refresh worked, so the token is good. If /me fails now (rate
                 # limit, server error) the error is raised and the freshly rotated
@@ -291,7 +295,7 @@ class Http:
         Returns:
             str | None: The current refresh token, or None if not available.
         """
-        return self._token_refresh
+        return self._token_manager.get_token()
 
     @property
     def rate_limit(self) -> dict[str, str]:
@@ -460,7 +464,6 @@ class Http:
         expires_in = float(data["expires_in"])
         refresh_token = data["refresh_token"]
 
-        self._token_refresh = refresh_token
         self._refresh_at = datetime.now(timezone.utc)
         self._refresh_at = self._refresh_at + timedelta(seconds=expires_in)
         # We subtract 30 seconds from the correct refresh time.
@@ -469,7 +472,7 @@ class Http:
 
         self._headers["Authorization"] = f"Bearer {access_token}"
 
-        self._save_token()
+        self._token_manager.set_oauth_data(data)
 
         if self._token_update_callback is not None:
             try:
@@ -478,24 +481,6 @@ class Http:
                 _LOGGER.exception("Token update callback failed")
 
         return str(refresh_token)
-
-    def _load_token(self) -> bool:
-        """Load the refresh token from a file."""
-
-        if not self._token_file_path or not os.path.exists(self._token_file_path):
-            return False
-
-        try:
-            with open(self._token_file_path, encoding="utf-8") as f:
-                data = json_load(f)
-                self._token_refresh = data.get("refresh_token")
-
-            _LOGGER.debug("Refresh token loaded from %s", self._token_file_path)
-
-            return True
-        except (OSError, json.JSONDecodeError) as e:
-            _LOGGER.error("Failed to load refresh token: %s", e)
-            raise TadoException(e) from e
 
     def _refresh_token(
         self, refresh_token: str | None = None, force_refresh: bool = False
@@ -536,7 +521,7 @@ class Http:
         data = {
             "client_id": self._client_id,
             "grant_type": "refresh_token",
-            "refresh_token": refresh_token or self._token_refresh,
+            "refresh_token": refresh_token or self._token_manager.get_token(),
         }
         self._session.close()
         self._session = self._create_session()
@@ -580,27 +565,6 @@ class Http:
         self._set_oauth_header(response.json())
 
         return True
-
-    def _save_token(self) -> None:
-        """Save the refresh token to a file."""
-        if not self._token_file_path or not self._token_refresh:
-            return
-
-        try:
-            token_dir = os.path.dirname(self._token_file_path)
-            if token_dir and not os.path.exists(token_dir):
-                Path(token_dir).mkdir(parents=True, exist_ok=True)
-
-            with open(self._token_file_path, "w", encoding="utf-8") as f:
-                json_dump(
-                    {"refresh_token": self._token_refresh},
-                    f,
-                )
-
-            _LOGGER.debug("Refresh token saved to %s", self._token_file_path)
-        except Exception as e:
-            _LOGGER.error("Failed to save refresh token: %s", e)
-            raise TadoException(e) from e
 
     def _login_device_flow(self) -> DeviceActivationStatus:
         """Start the login to the API using the device flow"""

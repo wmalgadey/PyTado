@@ -19,6 +19,7 @@ from PyTado.exceptions import (
     TadoWrongCredentialsException,
 )
 from PyTado.http import Domain, Endpoint, Http, TadoRequest
+from PyTado.token_manager import TokenManagerInterface
 
 from . import common
 
@@ -276,8 +277,8 @@ class TestHttp(unittest.TestCase):
                 "RateLimit": '"perday";r=0;t=1301',
             },
         )
-        with mock.patch("PyTado.http.Http._save_token") as mock_save:
-            with mock.patch("PyTado.http.os.remove") as mock_remove:
+        with mock.patch("PyTado.token_manager.FileTokenManager._save_token") as mock_save:
+            with mock.patch("os.remove") as mock_remove:
                 with self.assertRaises(TadoRateLimitException):
                     Http(token_file_path="path/to/token", saved_refresh_token="saved")
 
@@ -387,6 +388,36 @@ class TestHttp(unittest.TestCase):
         mock_sleep.assert_called_once_with(5)
 
     @responses.activate
+    def test_custom_token_manager_is_used(self):
+        """A custom token manager supplies the token and receives rotated ones."""
+        manager = mock.Mock(spec=TokenManagerInterface)
+        manager.get_token.return_value = "stored"
+
+        http = Http(token_manager=manager)
+
+        self.assertEqual(http.device_activation_status, "COMPLETED")
+        manager.set_oauth_data.assert_called_once()
+        self.assertEqual(
+            manager.set_oauth_data.call_args.args[0]["refresh_token"], "another_value"
+        )
+
+    def test_token_manager_excludes_file_and_token_arguments(self):
+        manager = mock.Mock(spec=TokenManagerInterface)
+        for kwargs in ({"token_file_path": "x"}, {"saved_refresh_token": "x"}):
+            with self.subTest(kwargs=kwargs):
+                with self.assertRaises(ValueError):
+                    Http(token_manager=manager, **kwargs)
+
+    @responses.activate
+    def test_default_token_managers_are_not_shared(self):
+        """Two clients must not share token state."""
+        first = Http(saved_refresh_token="one")
+        second = Http()
+        self.assertIsNot(first._token_manager, second._token_manager)
+        self.assertEqual(first.refresh_token, "another_value")
+        self.assertEqual(second.device_activation_status, "PENDING")
+
+    @responses.activate
     def test_token_update_callback_gets_every_rotated_token(self):
         """The callback sees each new refresh token, including the first one."""
         seen: list[str] = []
@@ -476,7 +507,7 @@ class TestHttp(unittest.TestCase):
 
     @responses.activate
     @mock.patch("os.path.exists")
-    @mock.patch("PyTado.http.Http._save_token")
+    @mock.patch("PyTado.token_manager.FileTokenManager._save_token")
     def test_load_refresh_token(self, mock_save, mock_exists):
         """Test if token is loaded."""
 
@@ -500,7 +531,7 @@ class TestHttp(unittest.TestCase):
 
     @mock.patch("PyTado.http.Http._refresh_token", return_value=True)
     @mock.patch("PyTado.http.Http._device_ready")
-    @mock.patch("PyTado.http.Http._load_token")
+    @mock.patch("PyTado.token_manager.FileTokenManager._load_token")
     @mock.patch("PyTado.http.Http._login_device_flow")
     def test_constructor_with_valid_refresh_token(
         self,
@@ -525,7 +556,7 @@ class TestHttp(unittest.TestCase):
 
     @mock.patch("PyTado.http.Http._refresh_token", return_value=True)
     @mock.patch("PyTado.http.Http._device_ready")
-    @mock.patch("PyTado.http.Http._load_token")
+    @mock.patch("PyTado.token_manager.FileTokenManager._load_token")
     @mock.patch("PyTado.http.Http._login_device_flow")
     def test_request_returns_success_for_204_status(
         self,
@@ -596,7 +627,7 @@ class TestHttp(unittest.TestCase):
 
     @mock.patch("PyTado.http.Http._refresh_token", return_value=True)
     @mock.patch("PyTado.http.Http._device_ready")
-    @mock.patch("PyTado.http.Http._load_token")
+    @mock.patch("PyTado.token_manager.FileTokenManager._load_token")
     @mock.patch("PyTado.http.Http._login_device_flow")
     def test_request_raises_rate_limit_exception_for_429_status(
         self,
