@@ -19,7 +19,7 @@ repos:
 
 
 - repo: https://github.com/PyCQA/isort
-  rev: 6.0.1
+  rev: 6.1.0
   hooks:
     - id: isort
       exclude: tests/
@@ -33,26 +33,26 @@ repos:
       args: [--max-line-length=100, --in-place, --aggressive]
 
 - repo: https://github.com/PyCQA/flake8
-  rev: 7.2.0
+  rev: 7.5.0
   hooks:
     - id: flake8
       exclude: tests/
       args: [--max-line-length=100]
 
 - repo: https://github.com/asottile/pyupgrade
-  rev: v3.19.1
+  rev: v3.22.0
   hooks:
     - id: pyupgrade
 
 - repo: https://github.com/PyCQA/bandit
-  rev: '1.8.3'
+  rev: '1.9.4'
   hooks:
     - id: bandit
       args: ["-c", "pyproject.toml"]
       additional_dependencies: ["bandit[toml]"]
 
 - repo: https://github.com/astral-sh/ruff-pre-commit
-  rev: v0.11.3
+  rev: v0.17.6
   hooks:
     - id: ruff
       exclude: tests/
