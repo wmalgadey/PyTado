@@ -35,7 +35,7 @@ jobs:
       with:
         options: "--check --verbose"
         src: "./PyTado"
-        use_pyproject: true
+        version: "24.10.0"
 
   test:
 
