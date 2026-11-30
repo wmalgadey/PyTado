@@ -11,6 +11,8 @@ ensuring proper client initialization for both standard and X-line Tado devices.
 import unittest
 from unittest import mock
 
+import pytest
+
 from PyTado.http import DeviceActivationStatus
 from PyTado.factory import TadoClientInitializer, Tado
 
@@ -165,3 +167,10 @@ class TestTadoClientInitializerOptions(unittest.TestCase):
         assert kwargs["client_id"] == "my-client"
         assert kwargs["token_update_callback"] is callback
         assert kwargs["token_manager"] is token_manager
+
+
+def test_initializer_is_deprecated() -> None:
+    """TadoClientInitializer still works in 1.x but warns."""
+    with mock.patch("PyTado.factory.initializer.Http"):
+        with pytest.warns(DeprecationWarning, match="PyTado.interface.Tado"):
+            TadoClientInitializer()

@@ -162,6 +162,27 @@ class Tado:
         """
         return self._http.rate_limit
 
+    @property
+    def client(self) -> API.Tado | API.TadoX:
+        """
+        The detected API client, statically typed.
+
+        Calls on this object are forwarded to the same client, but a type checker only
+        sees ``Any`` for them. Use ``client`` when you want typed results, and narrow it
+        with ``isinstance(tado.client, PyTado.interface.api.TadoX)`` for tado X only
+        functions.
+
+        Returns:
+            PyTado.interface.api.Tado | PyTado.interface.api.TadoX: the client for the
+                tado generation of this home
+
+        Raises:
+            TadoException: If device authentication is not completed
+        """
+        self._ensure_api_initialized()
+        # _ensure_api_initialized either sets _api or raises
+        return cast(API.Tado | API.TadoX, self._api)
+
     def _ensure_api_initialized(self) -> None:
         """
         Ensures the API client is initialized.

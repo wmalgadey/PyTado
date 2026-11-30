@@ -29,38 +29,46 @@ Version 1.0.0 introduces proper support for Tado X and separation of Tado v2/v3/
 - **New Code**:
 
   ```python
-    from PyTado.factory import TadoClientInitializer
+    from PyTado.interface import Tado
+    tado = Tado()
 
-    # get client interactively (i.e. print activation URL to stdout)
-    tado = TadoClientInitializer().authenticate_and_get_client()
+    print("Device activation status: ", tado.device_activation_status())
+    print("Device verification URL: ", tado.device_verification_url())
 
-    # get verification URL, then get client
-    client_initializer = TadoClientInitializer()
-    verification_url = client_initializer.get_verification_url()
-    # prompt user to open the URL and authenticate
-    # then get the client:
-    tado = client_initializer.device_activation().get_client()
+    print("Starting device activation")
+    tado.device_activation()
+
+    # typed access to the client for your tado generation
+    client = tado.client
   ```
 
-It will be automatically determined if the system is Tado v2/v3/v3+ or Tado X. The `TadoClientInitializer` class will handle the authentication process and return the appropriate client instance. If you want to use version-specific functionality it is recommended to check the type of the client instance:
+The login works as before. What changed is what you get back: `PyTado.interface.Tado` detects whether
+your home is tado v2/v3/v3+ or tado X and forwards all other calls to the matching client,
+`PyTado.interface.api.Tado` or `PyTado.interface.api.TadoX`. Forwarded calls are not statically typed
+(`Any`). For typed results use the `client` property, and narrow it with `isinstance` for functions
+that only one generation has:
 
 ```python
-from PyTado.factory import TadoClientInitializer, TadoX
-tado = TadoClientInitializer().authenticate_and_get_client()
-if not isinstance(tado, TadoX):
+from PyTado.interface import Tado
+from PyTado.interface.api import TadoX
+
+tado = Tado()
+print("Open:", tado.device_verification_url())  # log in there, then:
+tado.device_activation()
+if not isinstance(tado.client, TadoX):
     raise TypeError("This is not a Tado X client")
-# the type checker will now know that tado is a TadoX instance.
+# the type checker now knows that tado.client is a TadoX instance.
 ```
 
-`TadoClientInitializer` can be initialized with following parameters:
+`Tado` takes these parameters:
 
 ```python
-from PyTado.factory import TadoClientInitializer
-client_initializer = TadoClientInitializer(
-    debug=False,  # (bool, optional, default False)  enable debug logging
+from PyTado.interface import Tado
+tado = Tado(
+    token_file_path=None, # (str, optional, default None)  save the refresh token to a file
     saved_refresh_token=None, # (str, optional, default None)  use a saved refresh token
     http_session=None, # (requests.Session, optional, default None)  use a custom http session
-    token_file_path=None, # (str, optional, default None)  save the refresh token to a file
+    debug=False,  # (bool, optional, default False)  enable debug logging
     user_agent=None, # (str, optional, default None)  custom user-agent header
     client_id=None, # (str, optional, default None)  custom OAuth2 client_id
     token_update_callback=None, # (Callable[[str], None], optional)  called whenever the refresh token rotates
@@ -68,10 +76,10 @@ client_initializer = TadoClientInitializer(
 )
 ```
 
-Alternatively, `PyTado.interface.Tado` takes the same options and keeps the old
-`device_activation_status()` / `device_verification_url()` / `device_activation()` flow. It
-forwards every other call to the detected client. Use `TadoClientInitializer` if you want
-static typing of the returned client.
+`PyTado.factory.TadoClientInitializer`, which earlier versions of this guide recommended, is
+deprecated since 1.0.1 and will be removed in 2.0. It takes the same parameters, but it has no
+`device_activation_status()`, `get_refresh_token()` or `rate_limit_info()`, and
+`authenticate_and_get_client()` prints to stdout.
 
 ### 2. Changes to the Client Class
 
@@ -410,8 +418,10 @@ All common methods are available in both `TadoZone` and `TadoRoom`.
 They are also available through the `Tado` client directly with the same name and `zone: int` as an additional parameter.
 
 ```py
-from PyTado.factory import TadoClientInitializer
-tado = TadoClientInitializer().authenticate_and_get_client()
+from PyTado.interface import Tado
+tado = Tado()
+print("Open:", tado.device_verification_url())  # log in there, then:
+tado.device_activation()
 zone = tado.get_zone(1)
 assert zone.get_historic(datetime.date.today()) == tado.get_historic(1, datetime.date.today())
 ```
