@@ -43,8 +43,7 @@ Version 1.0.0 introduces proper support for Tado X and separation of Tado v2/v3/
 It will be automatically determined if the system is Tado v2/v3/v3+ or Tado X. The `TadoClientInitializer` class will handle the authentication process and return the appropriate client instance. If you want to use version-specific functionality it is recommended to check the type of the client instance:
 
 ```python
-from PyTado.interface import TadoClientInitializer
-from PyTado.interface import TadoX
+from PyTado.factory import TadoClientInitializer, TadoX
 tado = TadoClientInitializer().authenticate_and_get_client()
 if not isinstance(tado, TadoX):
     raise TypeError("This is not a Tado X client")
@@ -59,9 +58,18 @@ client_initializer = TadoClientInitializer(
     debug=False,  # (bool, optional, default False)  enable debug logging
     saved_refresh_token=None, # (str, optional, default None)  use a saved refresh token
     http_session=None, # (requests.Session, optional, default None)  use a custom http session
-    token_file_path = None, # (str, optional, default None)  save the refresh token to a file
+    token_file_path=None, # (str, optional, default None)  save the refresh token to a file
+    user_agent=None, # (str, optional, default None)  custom user-agent header
+    client_id=None, # (str, optional, default None)  custom OAuth2 client_id
+    token_update_callback=None, # (Callable[[str], None], optional)  called whenever the refresh token rotates
+    token_manager=None, # (TokenManagerInterface, optional)  custom token storage, e.g. DeviceTokenManager
 )
 ```
+
+Alternatively, `PyTado.interface.Tado` takes the same options and keeps the old
+`device_activation_status()` / `device_verification_url()` / `device_activation()` flow. It
+forwards every other call to the detected client. Use `TadoClientInitializer` if you want
+static typing of the returned client.
 
 ### 2. Changes to the Client Class
 
@@ -212,7 +220,7 @@ def get_mobile_devices(self) -> list[PyTado.models.home.MobileDevice]: ...
 def getRunningTimes(self, date: str) -> dict[str, Any]: ...
 def get_running_times(self, date: str) -> dict[str, Any]: ...
 # New:
-def get_running_times(self, date: datetime.date) -> PyTado.models.home.RunningTimes: ...
+def get_running_times(self, from_date: datetime.date | None = None) -> PyTado.models.home.RunningTimes: ...  # None means today
 ```
 
 #### New: `get_zone()`
@@ -282,15 +290,17 @@ def get_eiq_meter_readings(self) -> dict[str, Any]: ...
 def get_eiq_meter_readings(self) -> PyTado.models.home.EiqMeterReadings: ...
 ```
 
-#### Changed: `set_eiq_meter_reading()`
+#### Changed: `set_eiq_meter_readings()`
 
 ```py
 # Old:
-def setEiqMeterReading(self, date: str, meter_reading: float) -> dict[str, Any]: ...
-def set_eiq_meter_reading(self, date: str, meter_reading: float) -> dict[str, Any]: ...
+def setEIQMeterReadings(self, date: str = <today>, reading: int = 0) -> dict[str, Any]: ...
+def set_eiq_meter_readings(self, date: str = <today>, reading: int = 0) -> dict[str, Any]: ...
 # New:
-def set_eiq_meter_reading(self, date: datetime.date, meter_reading: float) -> dict[str, Any]: ... # TODO: pydantic model for response
+def set_eiq_meter_readings(self, reading_date: datetime.date | None = None, reading: int = 0) -> PyTado.models.return_models.SuccessResult | None: ...
 ```
+
+`date` was renamed to `reading_date`; `None` means today.
 
 #### Changed: `set_eiq_tariff()`
 
@@ -315,12 +325,12 @@ def set_eiq_tariff(
 # New:
 def set_eiq_tariff(
         self,
-        from_date: date = date.today(),
-        to_date: date = date.today(),
+        from_date: date | None = None,  # None means today
+        to_date: date | None = None,  # None means today
         tariff: float = 0,
         unit: str = "m3",
         is_period: bool = False,
-    ) -> dict[str, Any]: ... # TODO: pydantic model for response
+    ) -> PyTado.models.return_models.SuccessResult | None: ...
 ```
 
 ### 3. Changes to the Zone Classes
@@ -382,11 +392,11 @@ To force a refresh of the properties, you can call the `update()` method on the 
 
 #### Attributes only available in `TadoZone` (Tado v2/v3/v3+)
 
-- `current_temp_timestamp: datetiem.datetime | None`
-- `current_humidity_timestamp: datetiem.datetime | None`
+- `current_temp_timestamp: datetime.datetime | None`
+- `current_humidity_timestamp: datetime.datetime | None`
 - `current_fan_level: str | None`
 - `ac_power: PyTado.types.Power | None`
-- `ac_power_timestamp: datetiem.datetime | None`
+- `ac_power_timestamp: datetime.datetime | None`
 - `current_horizontal_swing_mode: HorizontalSwing | None`
 - `current_vertical_swing_mode: VerticalSwing | None`
 
@@ -395,10 +405,10 @@ To force a refresh of the properties, you can call the `update()` method on the 
 ##### Common Methods
 
 All common methods are available in both `TadoZone` and `TadoRoom`.
-They are also available trough the `Tado` client directly with the same name and `zone: int` as an additional parameter.
+They are also available through the `Tado` client directly with the same name and `zone: int` as an additional parameter.
 
 ```py
-from PyTado.interface import TadoClientInitializer
+from PyTado.factory import TadoClientInitializer
 tado = TadoClientInitializer().authenticate_and_get_client()
 zone = tado.get_zone(1)
 assert zone.get_historic(datetime.date.today()) == tado.get_historic(1, datetime.date.today())

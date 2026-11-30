@@ -76,7 +76,7 @@ class BaseZone:
             id: The unique identifier of the zone/room
         """
         self._home = home
-        self._http = home._http  # type: ignore
+        self._http = home._http
         self._id = id
 
     def update(self) -> None:

@@ -6,7 +6,7 @@ from typing import Any, final
 
 from PyTado.exceptions import TadoException
 from PyTado.http import Action, Domain, Mode, TadoRequest
-from PyTado.interface.api.base_tado import TadoBase, Timetable
+from PyTado.interface.api.base_tado import TadoBase
 from PyTado.models import pre_line_x
 from PyTado.models.home import AirComfort
 from PyTado.models.pre_line_x.boiler import MaxOutputTemp, WiringInstallationState
@@ -21,6 +21,7 @@ from PyTado.models.pre_line_x.zone import (
     ZoneState,
 )
 from PyTado.models.return_models import SuccessResult, TemperatureOffset
+from PyTado.types import Timetable
 from PyTado.zone.my_zone import TadoZone
 
 

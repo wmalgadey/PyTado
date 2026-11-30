@@ -143,3 +143,25 @@ class TestTadoClientInitializer(unittest.TestCase):
                 tado_interface.get_me()
 
                 self.assertIn("API Error", str(context.exception))
+
+
+class TestTadoClientInitializerOptions(unittest.TestCase):
+    """The initializer accepts the same login options as PyTado.interface.Tado."""
+
+    @mock.patch("PyTado.factory.initializer.Http")
+    def test_passes_login_options_to_http(self, http_mock: mock.MagicMock) -> None:
+        token_manager = mock.MagicMock()
+        callback = mock.MagicMock()
+
+        TadoClientInitializer(
+            user_agent="my-agent",
+            client_id="my-client",
+            token_update_callback=callback,
+            token_manager=token_manager,
+        )
+
+        kwargs = http_mock.call_args.kwargs
+        assert kwargs["user_agent"] == "my-agent"
+        assert kwargs["client_id"] == "my-client"
+        assert kwargs["token_update_callback"] is callback
+        assert kwargs["token_manager"] is token_manager

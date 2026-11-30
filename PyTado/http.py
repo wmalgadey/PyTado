@@ -108,7 +108,7 @@ class TadoXRequest(TadoRequest):
     def __post_init__(self) -> None:
         self._action = self.action
 
-    @property  # type: ignore
+    @property  # type: ignore[misc]
     def action(self) -> Action | str:
         """Get request action for Tado X"""
         if self._action == Action.CHANGE:
@@ -116,7 +116,7 @@ class TadoXRequest(TadoRequest):
         return self._action
 
     @action.setter
-    def action(self, value: Action | str) -> None:  # type: ignore
+    def action(self, value: Action | str) -> None:
         """Set request action"""
         self._action = value
 
@@ -223,7 +223,7 @@ class Http:
         self._device_activation_status = DeviceActivationStatus.NOT_STARTED
         self._expires_at: datetime | None = None
 
-        self._id: int | None = None
+        self._id = None  # type: ignore[assignment]  # set during login
         self._rate_limit: dict[str, str] = {}
         self._x_api: bool | None = None
         self._token_manager: TokenManagerInterface = (

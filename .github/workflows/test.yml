@@ -50,6 +50,11 @@ jobs:
         python -m pip install --upgrade pip
         pip install -e '.[all]'
 
+    - name: Type check with mypy
+      run: |
+        pip install 'mypy>=1.15,<3.0'
+        mypy PyTado
+
     - name: Run Tests with coverage
       run: |
         pytest --cov --junitxml=junit.xml -o junit_family=legacy --cov-branch --cov-report=xml

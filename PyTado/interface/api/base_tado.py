@@ -254,7 +254,7 @@ class TadoBase(metaclass=ABCMeta):
             request.command = "presenceLock"
             request.action = Action.RESET
 
-            return self._http.request(request)
+            self._http.request(request)
         else:
             raise TadoNotSupportedException("Auto mode is not known to be supported.")
 
@@ -295,10 +295,12 @@ class TadoBase(metaclass=ABCMeta):
             for device in self._http.request(request)
         ]
 
-    def get_running_times(self, from_date: date = date.today()) -> RunningTimes:
+    def get_running_times(self, from_date: date | None = None) -> RunningTimes:
         """
-        Get the running times from the Minder API
+        Get the running times from the Minder API (from_date defaults to today)
         """
+        if from_date is None:
+            from_date = date.today()
 
         request = TadoRequest()
         request.command = "runningTimes"
@@ -523,11 +525,14 @@ class TadoBase(metaclass=ABCMeta):
         ]
 
     def set_eiq_meter_readings(
-        self, reading_date: date = date.today(), reading: int = 0
+        self, reading_date: date | None = None, reading: int = 0
     ) -> SuccessResult | None:
         """
         Send Meter Readings to Tado, reading is without decimals
+        (reading_date defaults to today)
         """
+        if reading_date is None:
+            reading_date = date.today()
 
         request = TadoRequest()
         request.command = "meterReadings"
@@ -542,8 +547,8 @@ class TadoBase(metaclass=ABCMeta):
 
     def set_eiq_tariff(
         self,
-        from_date: date = date.today(),
-        to_date: date = date.today(),
+        from_date: date | None = None,
+        to_date: date | None = None,
         tariff: float = 0,
         unit: str = "m3",
         is_period: bool = False,
@@ -552,7 +557,12 @@ class TadoBase(metaclass=ABCMeta):
         Send Tariffs to Tado,
         tariff is with decimals, unit is either m3 or kWh,
         set is_period to true to set a period of price
+        (from_date and to_date default to today)
         """
+        if from_date is None:
+            from_date = date.today()
+        if to_date is None:
+            to_date = date.today()
 
         tariff_in_cents = tariff * 100
 
@@ -589,7 +599,7 @@ class TadoBase(metaclass=ABCMeta):
         Included is check to ignore request to less than 100 meters
         """
         if meters < 100:
-            return
+            return None
 
         request = TadoRequest()
         request.action = Action.CHANGE

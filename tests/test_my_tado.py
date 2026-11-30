@@ -97,6 +97,39 @@ class TadoTestCase(common.TadoBaseTestCase, is_x_line=False):
         assert running_times.running_times[0].zones[0].id == 1
 
     @responses.activate
+    def test_date_defaults_are_evaluated_per_call(self):
+        """Default dates must be today at call time, not at import time."""
+
+        class FakeDate(date):
+            """date whose today() is fixed"""
+
+            @classmethod
+            def today(cls):
+                return cls(2031, 2, 3)
+
+        responses.add(
+            responses.GET,
+            "https://minder.tado.com/v1/homes/1234/runningTimes?from=2031-02-03",
+            json=json.loads(common.load_fixture("running_times.json")),
+            status=200,
+        )
+        responses.add(
+            responses.POST,
+            "https://energy-insights.tado.com/api/homes/1234/meterReadings",
+            match=[
+                responses.matchers.json_params_matcher(
+                    {"date": "2031-02-03", "reading": 42}
+                )
+            ],
+            json={"success": True},
+            status=200,
+        )
+
+        with mock.patch("PyTado.interface.api.base_tado.date", FakeDate):
+            self.tado_client.get_running_times()
+            self.tado_client.set_eiq_meter_readings(reading=42)
+
+    @responses.activate
     def test_get_boiler_install_state(self):
         responses.add(
             responses.GET,

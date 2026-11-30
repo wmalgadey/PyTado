@@ -18,6 +18,30 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Check that the tag belongs to its release line
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' pyproject.toml | head -n1)
+          if [ "$TAG" != "$version" ]; then
+            echo "::error::Tag $TAG does not match version $version in pyproject.toml"
+            exit 1
+          fi
+          # X.Y.* is released from support/X.Y if that branch exists, otherwise from master.
+          line=$(echo "$TAG" | cut -d. -f1-2)
+          branch=master
+          if git ls-remote --exit-code --heads origin "support/$line" > /dev/null; then
+            branch="support/$line"
+          fi
+          git fetch --no-tags origin "$branch"
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" FETCH_HEAD; then
+            echo "::error::Tag $TAG ($GITHUB_SHA) is not on $branch"
+            exit 1
+          fi
+          echo "Tag $TAG is on $branch"
       - name: Set up Python
         uses: actions/setup-python@v7
         with:
