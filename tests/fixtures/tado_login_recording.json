@@ -277,5 +277,51 @@
       "retry_after": null,
       "status": 400
     }
+  },
+  {
+    "name": "10_refresh_with_newest_token_after_reuse",
+    "note": "After step 8 used a token twice: 200 = the newer token still works, 400 = tado cancelled the whole login (reuse detection).",
+    "request": {
+      "grant_type": "refresh_token",
+      "method": "POST",
+      "url": "https://login.tado.com/oauth2/token"
+    },
+    "response": {
+      "body": {
+        "access_token": {
+          "length": 1339,
+          "type": "str"
+        },
+        "expires_in": {
+          "type": "int",
+          "value": 599
+        },
+        "refresh_token": {
+          "length": 64,
+          "type": "str"
+        },
+        "refresh_token_id": {
+          "length": 36,
+          "type": "str"
+        },
+        "scope": {
+          "length": 14,
+          "type": "str",
+          "value": "offline_access"
+        },
+        "token_type": {
+          "length": 6,
+          "type": "str",
+          "value": "Bearer"
+        },
+        "userId": {
+          "length": 36,
+          "type": "str"
+        }
+      },
+      "content_type": "application/json; charset=UTF-8",
+      "retry_after": null,
+      "status": 200
+    }
   }
 ]

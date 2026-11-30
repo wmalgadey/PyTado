@@ -183,6 +183,8 @@ class FakeTado:
 
     def _refresh(self, refresh_token: str) -> tuple[int, dict[str, Any]]:
         with self._lock:
+            # Using a token twice does not cancel the newer tokens: the recording of the
+            # real tado shows that the token of the first refresh still works afterwards.
             if refresh_token not in self.valid_refresh_tokens:
                 self.stats["refresh_rejected"] += 1
                 return 400, {
