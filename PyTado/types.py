@@ -10,9 +10,9 @@ and maintainability.
 from enum import IntEnum, StrEnum
 from typing import Any
 
-from PyTado.logger import Logger
+from PyTado.logger import get_logger
 
-logger = Logger(__name__)
+logger = get_logger(__name__)
 
 
 class StrEnumMissing(StrEnum):

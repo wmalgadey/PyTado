@@ -2,7 +2,6 @@
 Base class for Tado API classes.
 """
 
-import logging
 from abc import ABCMeta, abstractmethod
 from datetime import date, timedelta
 from functools import cached_property
@@ -19,7 +18,7 @@ from PyTado.http import (
     Http,
     TadoRequest,
 )
-from PyTado.logger import Logger
+from PyTado.logger import enable_debug_logging, get_logger
 from PyTado.models import Climate, Historic, line_x, pre_line_x
 from PyTado.models.home import (
     AirComfort,
@@ -54,7 +53,7 @@ from PyTado.types import (
 from PyTado.zone.hops_zone import TadoRoom
 from PyTado.zone.my_zone import TadoZone
 
-_LOGGER = Logger(__name__)
+_LOGGER = get_logger(__name__)
 
 
 class TadoBase(metaclass=ABCMeta):
@@ -91,9 +90,7 @@ class TadoBase(metaclass=ABCMeta):
         )
 
         if debug:
-            _LOGGER.setLevel(logging.DEBUG)
-        else:
-            _LOGGER.setLevel(logging.WARNING)
+            enable_debug_logging()
 
     @classmethod
     def from_http(
@@ -106,9 +103,7 @@ class TadoBase(metaclass=ABCMeta):
         instance._http = http
 
         if debug:
-            _LOGGER.setLevel(logging.DEBUG)
-        else:
-            _LOGGER.setLevel(logging.WARNING)
+            enable_debug_logging()
 
         return instance
 
