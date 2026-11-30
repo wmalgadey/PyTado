@@ -2,13 +2,14 @@
 PyTado API factory to use app.tado.com or hops.tado.com
 """
 
-from typing import Self
+from typing import Callable, Self
 
 import requests
 
 import PyTado.interface.api as API
 from PyTado.exceptions import TadoException
 from PyTado.http import DeviceActivationStatus, Http
+from PyTado.token_manager import TokenManagerInterface
 
 
 class TadoClientInitializer:
@@ -26,7 +27,12 @@ class TadoClientInitializer:
         saved_refresh_token: str | None = None,
         http_session: requests.Session | None = None,
         debug: bool = False,
+        user_agent: str | None = None,
+        client_id: str | None = None,
+        token_update_callback: Callable[[str], None] | None = None,
+        token_manager: TokenManagerInterface | None = None,
     ):
+        """Takes the same login options as PyTado.interface.Tado."""
         self.token_file_path = token_file_path
         self.saved_refresh_token = saved_refresh_token
         self.http_session = http_session
@@ -36,6 +42,10 @@ class TadoClientInitializer:
             saved_refresh_token=saved_refresh_token,
             http_session=http_session,
             debug=debug,
+            user_agent=user_agent,
+            client_id=client_id,
+            token_update_callback=token_update_callback,
+            token_manager=token_manager,
         )
 
     def get_verification_url(self) -> str | None:
@@ -77,8 +87,10 @@ class TadoClientInitializer:
 
             self.device_activation()
 
+            # device_activation() changes the status; mypy narrows it too eagerly
             if (
-                self.http.device_activation_status == DeviceActivationStatus.COMPLETED
+                self.http.device_activation_status  # type: ignore[comparison-overlap]
+                == DeviceActivationStatus.COMPLETED
             ):  # pyright: ignore[reportUnnecessaryComparison]
                 print("Device activation completed successfully.")
             else:

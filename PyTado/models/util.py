@@ -83,7 +83,7 @@ class Base(BaseModel):
                             "Model %s has extra key: %s with value %r", cls, key, value
                         )
 
-            unused_keys = model.model_fields.keys() - model.model_fields_set
+            unused_keys = type(model).model_fields.keys() - model.model_fields_set
             if unused_keys:
                 LOGGER.debug("Model %s has unused keys: %r", cls, unused_keys)
 
