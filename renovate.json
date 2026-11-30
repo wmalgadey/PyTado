@@ -6,7 +6,6 @@
   "forkProcessing": "enabled",
   "baseBranchPatterns": [
     "master",
-    "support/0.19",
     "support/0.18"
   ],
   "timezone": "Europe/Berlin",
@@ -45,8 +44,7 @@
     {
       "description": "Support branches: no major updates",
       "matchBaseBranches": [
-        "support/0.18",
-        "support/0.19"
+        "support/0.18"
       ],
       "matchUpdateTypes": [
         "major"
@@ -56,8 +54,7 @@
     {
       "description": "Support branches: keep the Python runtime version pinned",
       "matchBaseBranches": [
-        "support/0.18",
-        "support/0.19"
+        "support/0.18"
       ],
       "matchManagers": [
         "pyenv"
@@ -67,8 +64,7 @@
     {
       "description": "Support branches: no lock file maintenance (wildcard constraints would let it pull in new majors)",
       "matchBaseBranches": [
-        "support/0.18",
-        "support/0.19"
+        "support/0.18"
       ],
       "matchUpdateTypes": [
         "lockFileMaintenance"
@@ -78,8 +74,7 @@
     {
       "description": "Support branches: update the lock file only, keep constraints in pyproject.toml untouched",
       "matchBaseBranches": [
-        "support/0.18",
-        "support/0.19"
+        "support/0.18"
       ],
       "rangeStrategy": "update-lockfile"
     }
