@@ -29,6 +29,28 @@ otherwise) from Tado, and have no business interest with them. This software is 
 the GNU Public Licence version 3, and should therefore not be used where it may endanger life, financial stakes, or
 cause discomfort and inconvenience to others.
 
+## Versions
+
+| Line | API | Status | Branch |
+| ---- | --- | ------ | ------ |
+| **1.x** (from 1.0.1) | New typed API: pydantic models instead of `dict`, separate clients for tado v2/v3/v3+ (`Tado`) and tado X (`TadoX`), `TadoClientInitializer`, token managers that share one login between processes. Needs `pydantic` 2. | Under active development | `master` |
+| **0.18.x** | Old API: methods return plain `dict`/`list`, one `Tado` class for all devices. | Maintained, bug fixes and backports | `support/0.18` |
+| **0.19.x** | Same old API as 0.18.x (0.19.0 brought the OAuth device flow, child lock and flow temperature optimization, which were all backported to 0.18.x). | Frozen, use 0.18.x | `support/0.19` |
+
+The 1.x API is not compatible with 0.x. See the [migration guide](https://github.com/wmalgadey/PyTado/blob/master/MigrationV1.0.0.md).
+
+Pin the line you need, e.g. `python-tado~=0.18.17` for the old API or `python-tado>=1.0.1,<2` for the new one.
+
+### Releases to avoid
+
+- **0.19.4** contains the 1.x API by mistake, even though its version number says 0.19. It is yanked on PyPI. Use 0.19.5 (old API) or 1.0.1 or later (new API) instead.
+- **1.0.0** was uploaded to PyPI by mistake (from the 0.19.3 tag) and then deleted. PyPI never accepts a version number twice, so the first stable 1.x release is **1.0.1**.
+- **0.19.3** was never published to PyPI.
+
+**You are looking at 0.19.5**: the old API, identical to 0.19.2. For new projects use 1.x; for the old API prefer 0.18.x, which gets fixes.
+
+Release notes for every version are on the [GitHub releases page](https://github.com/wmalgadey/PyTado/releases).
+
 ## Usage
 
 As of the 15th of March 2025, Tado has updated their OAuth2 authentication flow. It will now use the device flow, instead of a username/password flow. This means that the user will have to authenticate the device using a browser, and then enter the code that is displayed on the browser into the terminal.

@@ -29,6 +29,10 @@ documentation = "https://wmalgadey.github.io/PyTado/"
 homepage = "https://github.com/wmalgadey/PyTado"
 repository = "https://github.com/wmalgadey/PyTado"
 
+[tool.poetry.urls]
+"Changelog" = "https://github.com/wmalgadey/PyTado/releases"
+"Migration guide" = "https://github.com/wmalgadey/PyTado/blob/master/MigrationV1.0.0.md"
+
 [tool.poetry.dependencies]
 python = ">=3.11"
 requests = "*"
