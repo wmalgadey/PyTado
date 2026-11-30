@@ -130,6 +130,56 @@ class TadoTestCase(common.TadoBaseTestCase, is_x_line=False):
             self.tado_client.set_eiq_meter_readings(reading=42)
 
     @responses.activate
+    def test_set_eiq_tariff_date_defaults(self):
+        """set_eiq_tariff uses today for missing from_date and to_date."""
+
+        class FakeDate(date):
+            """date whose today() is fixed"""
+
+            @classmethod
+            def today(cls):
+                return cls(2031, 2, 3)
+
+        url = "https://energy-insights.tado.com/api/homes/1234/tariffs"
+        responses.add(
+            responses.POST,
+            url,
+            match=[
+                responses.matchers.json_params_matcher(
+                    {"tariffInCents": 150.0, "unit": "kWh", "startDate": "2031-02-03"}
+                )
+            ],
+            json={"success": True},
+        )
+        responses.add(
+            responses.POST,
+            url,
+            match=[
+                responses.matchers.json_params_matcher(
+                    {
+                        "tariffInCents": 150.0,
+                        "unit": "kWh",
+                        "startDate": "2031-02-03",
+                        "endDate": "2031-02-03",
+                    }
+                )
+            ],
+            json={"success": True},
+        )
+
+        with mock.patch("PyTado.interface.api.base_tado.date", FakeDate):
+            assert self.tado_client.set_eiq_tariff(tariff=1.5, unit="kWh").success
+            assert self.tado_client.set_eiq_tariff(
+                tariff=1.5, unit="kWh", is_period=True
+            ).success
+
+    @responses.activate
+    def test_set_away_radius_below_minimum_is_ignored(self):
+        """Radii below 100 m are not sent to tado."""
+        assert self.tado_client.set_away_radius_in_meters(50) is None
+        assert len(responses.calls) == 0
+
+    @responses.activate
     def test_get_boiler_install_state(self):
         responses.add(
             responses.GET,
