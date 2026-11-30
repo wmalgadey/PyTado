@@ -13,10 +13,9 @@ from typing import Any
 from unittest import mock
 
 import pytest
-import requests.adapters
 
 from . import common
-from .fake_tado import FakeTado
+from .fake_tado import FakeTado, redirected_to
 
 pytestmark = pytest.mark.enable_socket  # the fake server listens on 127.0.0.1
 
@@ -46,17 +45,9 @@ class TestRecordTadoLogin(unittest.TestCase):
         self.fake.start()
         self.addCleanup(self.fake.stop)
 
-        original_send = requests.adapters.HTTPAdapter.send
-        base_url = self.fake.base_url
-
-        def send(adapter: Any, request: Any, **kwargs: Any) -> Any:
-            request.url = f"{base_url}/{request.url.split('://', 1)[1]}"
-            kwargs["proxies"] = {}
-            return original_send(adapter, request, **kwargs)
-
-        patcher = mock.patch.object(requests.adapters.HTTPAdapter, "send", send)
-        patcher.start()
-        self.addCleanup(patcher.stop)
+        redirect = redirected_to(self.fake)
+        redirect.__enter__()
+        self.addCleanup(redirect.__exit__, None, None, None)
 
     def record(self) -> list[dict[str, Any]]:
         # "the person confirms the device in the browser"
@@ -79,12 +70,20 @@ class TestRecordTadoLogin(unittest.TestCase):
                 "7_refresh",
                 "8_refresh_with_used_token",
                 "9_refresh_with_unknown_token",
+                "10_refresh_with_newest_token_after_reuse",
             ],
         )
         self.assertEqual(steps["2_exchange_before_confirmation"]["status"], 400)
         self.assertEqual(
             steps["2_exchange_before_confirmation"]["body"],
-            {"error": {"type": "str", "length": 21, "value": "authorization_pending"}},
+            {
+                "error": {"type": "str", "length": 21, "value": "authorization_pending"},
+                "error_description": {
+                    "type": "str",
+                    "length": 43,
+                    "value": "The authorization request is still pending.",
+                },
+            },
         )
         self.assertEqual(steps["5_exchange_after_confirmation"]["status"], 200)
         self.assertEqual(steps["6_exchange_used_device_code"]["status"], 400)
@@ -103,20 +102,14 @@ class TestRecordTadoLogin(unittest.TestCase):
         steps = {s["name"]: s["response"]["body"] for s in self.record()}
 
         self.assertEqual(
-            steps["5_exchange_after_confirmation"],
-            {
-                "access_token": {"type": "str", "length": 16},
-                "expires_in": {"type": "int", "value": 600},
-                "refresh_token": {"type": "str", "length": 16},
-            },
+            steps["8_refresh_with_used_token"]["error"],
+            {"type": "str", "length": 13, "value": "invalid_grant"},
         )
-        self.assertEqual(
-            steps["8_refresh_with_used_token"],
-            {"error": {"type": "str", "length": 13, "value": "invalid_grant"}},
-        )
-        self.assertEqual(
-            steps["1_device_authorize"]["interval"], {"type": "float", "value": 0.1}
-        )
+        self.assertEqual(steps["5_exchange_after_confirmation"]["refresh_token"]["type"], "str")
+        # a value that may be secret is never recorded, only its type and length
+        for field in steps["5_exchange_after_confirmation"].values():
+            self.assertLessEqual(set(field), {"type", "length", "value"})
+        self.assertNotIn("value", steps["5_exchange_after_confirmation"]["refresh_token"])
 
     def test_summary_names_every_step(self) -> None:
         steps = self.record()

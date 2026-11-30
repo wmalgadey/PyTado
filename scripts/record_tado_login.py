@@ -24,6 +24,8 @@ What it does (every step is a real request):
  7. refresh with the refresh token                -> a new token pair
  8. refresh with the first refresh token again    -> error (or success!) for a used token
  9. refresh with a made-up token                  -> error for an unknown token
+10. refresh with the newest refresh token          -> does reusing token 1 in step 8
+                                                     also cancel the newer token?
 
 Nothing secret is recorded. An answer is reduced to its shape when it arrives: for every
 field its name, type and (for strings) length, plus the value of a few fields known
@@ -241,6 +243,13 @@ def record() -> list[dict[str, Any]]:
         "9_refresh_with_unknown_token",
         "this-refresh-token-does-not-exist",
         "How tado answers a refresh token it doesn't know.",
+    )
+    _refresh(
+        rec,
+        "10_refresh_with_newest_token_after_reuse",
+        second.json()["refresh_token"],
+        "After step 8 used a token twice: 200 = the newer token still works, "
+        "400 = tado cancelled the whole login (reuse detection).",
     )
     return rec.result()
 
