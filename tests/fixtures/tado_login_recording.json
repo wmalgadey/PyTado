@@ -1,0 +1,327 @@
+[
+  {
+    "name": "1_device_authorize",
+    "note": "Shape of the answer: field names and types, interval, expires_in.",
+    "request": {
+      "grant_type": null,
+      "method": "POST",
+      "url": "https://login.tado.com/oauth2/device_authorize"
+    },
+    "response": {
+      "body": {
+        "device_code": {
+          "length": 43,
+          "type": "str"
+        },
+        "expires_in": {
+          "type": "int",
+          "value": 300
+        },
+        "interval": {
+          "type": "int",
+          "value": 5
+        },
+        "user_code": {
+          "length": 6,
+          "type": "str"
+        },
+        "verification_uri": {
+          "length": 36,
+          "type": "str",
+          "value": "https://login.tado.com/oauth2/device"
+        },
+        "verification_uri_complete": {
+          "length": 53,
+          "type": "str"
+        }
+      },
+      "content_type": "application/json; charset=UTF-8",
+      "retry_after": null,
+      "status": 200
+    }
+  },
+  {
+    "name": "2_exchange_before_confirmation",
+    "note": "Device not confirmed yet.",
+    "request": {
+      "grant_type": "urn:ietf:params:oauth:grant-type:device_code",
+      "method": "POST",
+      "url": "https://login.tado.com/oauth2/token"
+    },
+    "response": {
+      "body": {
+        "error": {
+          "length": 21,
+          "type": "str",
+          "value": "authorization_pending"
+        },
+        "error_description": {
+          "length": 43,
+          "type": "str",
+          "value": "The authorization request is still pending."
+        }
+      },
+      "content_type": "application/json; charset=UTF-8",
+      "retry_after": null,
+      "status": 400
+    }
+  },
+  {
+    "name": "3_exchange_unknown_device_code",
+    "note": "How tado answers a device code it doesn't know.",
+    "request": {
+      "grant_type": "urn:ietf:params:oauth:grant-type:device_code",
+      "method": "POST",
+      "url": "https://login.tado.com/oauth2/token"
+    },
+    "response": {
+      "body": {
+        "error": {
+          "length": 15,
+          "type": "str",
+          "value": "invalid_request"
+        },
+        "error_description": {
+          "length": 49,
+          "type": "str",
+          "value": "The request has an invalid parameter: device_code"
+        },
+        "error_reason": {
+          "length": 19,
+          "type": "str"
+        }
+      },
+      "content_type": "application/json; charset=UTF-8",
+      "retry_after": null,
+      "status": 400
+    }
+  },
+  {
+    "name": "5_exchange_after_confirmation",
+    "note": "The answer with the token pair (only its shape is recorded).",
+    "request": {
+      "grant_type": "urn:ietf:params:oauth:grant-type:device_code",
+      "method": "POST",
+      "url": "https://login.tado.com/oauth2/token"
+    },
+    "response": {
+      "body": {
+        "access_token": {
+          "length": 1318,
+          "type": "str"
+        },
+        "expires_in": {
+          "type": "int",
+          "value": 599
+        },
+        "refresh_token": {
+          "length": 64,
+          "type": "str"
+        },
+        "refresh_token_id": {
+          "length": 36,
+          "type": "str"
+        },
+        "scope": {
+          "length": 14,
+          "type": "str",
+          "value": "offline_access"
+        },
+        "token_type": {
+          "length": 6,
+          "type": "str",
+          "value": "Bearer"
+        },
+        "userId": {
+          "length": 36,
+          "type": "str"
+        }
+      },
+      "content_type": "application/json; charset=UTF-8",
+      "retry_after": null,
+      "status": 200
+    }
+  },
+  {
+    "name": "6_exchange_used_device_code",
+    "note": "How tado answers a device code that was already exchanged.",
+    "request": {
+      "grant_type": "urn:ietf:params:oauth:grant-type:device_code",
+      "method": "POST",
+      "url": "https://login.tado.com/oauth2/token"
+    },
+    "response": {
+      "body": {
+        "error": {
+          "length": 15,
+          "type": "str",
+          "value": "invalid_request"
+        },
+        "error_description": {
+          "length": 49,
+          "type": "str",
+          "value": "The request has an invalid parameter: device_code"
+        },
+        "error_reason": {
+          "length": 19,
+          "type": "str"
+        }
+      },
+      "content_type": "application/json; charset=UTF-8",
+      "retry_after": null,
+      "status": 400
+    }
+  },
+  {
+    "name": "7_refresh",
+    "note": "A refresh: does the answer contain a NEW refresh token?",
+    "request": {
+      "grant_type": "refresh_token",
+      "method": "POST",
+      "url": "https://login.tado.com/oauth2/token"
+    },
+    "response": {
+      "body": {
+        "access_token": {
+          "length": 1339,
+          "type": "str"
+        },
+        "expires_in": {
+          "type": "int",
+          "value": 599
+        },
+        "refresh_token": {
+          "length": 64,
+          "type": "str"
+        },
+        "refresh_token_id": {
+          "length": 36,
+          "type": "str"
+        },
+        "scope": {
+          "length": 14,
+          "type": "str",
+          "value": "offline_access"
+        },
+        "token_type": {
+          "length": 6,
+          "type": "str",
+          "value": "Bearer"
+        },
+        "userId": {
+          "length": 36,
+          "type": "str"
+        }
+      },
+      "content_type": "application/json; charset=UTF-8",
+      "retry_after": null,
+      "status": 200
+    }
+  },
+  {
+    "name": "8_refresh_with_used_token",
+    "note": "Are refresh tokens single use? 400/invalid_grant = yes, 200 = no.",
+    "request": {
+      "grant_type": "refresh_token",
+      "method": "POST",
+      "url": "https://login.tado.com/oauth2/token"
+    },
+    "response": {
+      "body": {
+        "error": {
+          "length": 13,
+          "type": "str",
+          "value": "invalid_grant"
+        },
+        "error_description": {
+          "length": 29,
+          "type": "str",
+          "value": "The refresh_token is invalid."
+        },
+        "error_reason": {
+          "length": 23,
+          "type": "str"
+        }
+      },
+      "content_type": "application/json; charset=UTF-8",
+      "retry_after": null,
+      "status": 400
+    }
+  },
+  {
+    "name": "9_refresh_with_unknown_token",
+    "note": "How tado answers a refresh token it doesn't know.",
+    "request": {
+      "grant_type": "refresh_token",
+      "method": "POST",
+      "url": "https://login.tado.com/oauth2/token"
+    },
+    "response": {
+      "body": {
+        "error": {
+          "length": 13,
+          "type": "str",
+          "value": "invalid_grant"
+        },
+        "error_description": {
+          "length": 29,
+          "type": "str",
+          "value": "The refresh_token is invalid."
+        },
+        "error_reason": {
+          "length": 23,
+          "type": "str"
+        }
+      },
+      "content_type": "application/json; charset=UTF-8",
+      "retry_after": null,
+      "status": 400
+    }
+  },
+  {
+    "name": "10_refresh_with_newest_token_after_reuse",
+    "note": "After step 8 used a token twice: 200 = the newer token still works, 400 = tado cancelled the whole login (reuse detection).",
+    "request": {
+      "grant_type": "refresh_token",
+      "method": "POST",
+      "url": "https://login.tado.com/oauth2/token"
+    },
+    "response": {
+      "body": {
+        "access_token": {
+          "length": 1339,
+          "type": "str"
+        },
+        "expires_in": {
+          "type": "int",
+          "value": 599
+        },
+        "refresh_token": {
+          "length": 64,
+          "type": "str"
+        },
+        "refresh_token_id": {
+          "length": 36,
+          "type": "str"
+        },
+        "scope": {
+          "length": 14,
+          "type": "str",
+          "value": "offline_access"
+        },
+        "token_type": {
+          "length": 6,
+          "type": "str",
+          "value": "Bearer"
+        },
+        "userId": {
+          "length": 36,
+          "type": "str"
+        }
+      },
+      "content_type": "application/json; charset=UTF-8",
+      "retry_after": null,
+      "status": 200
+    }
+  }
+]
