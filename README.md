@@ -80,6 +80,21 @@ else:
     print(f"Login status is {status}")
 ```
 
+### Sharing the login between several processes
+
+If several processes on one machine use PyTado (e.g. a service and a CLI), use the
+`DeviceTokenManager`. It stores the refresh token in a per-user data directory (or in
+`data_dir`) and shares a running device activation: the processes show the same code
+instead of each asking tado for a new one, and they pick up the token once one of them
+is activated.
+
+```python
+from PyTado.interface.interface import Tado
+from PyTado.token_manager import DeviceTokenManager
+
+tado = Tado(token_manager=DeviceTokenManager())
+```
+
 ## Example code
 
 ```python
