@@ -63,7 +63,7 @@ class HeatingPower(Base):
     """HeatingPower model represents the heating power."""
 
     percentage: float
-    type: str | None = None  # TODO: use Enum for this
+    type: str | None = None  # only "POWER" seen; a discriminator, kept as str
     timestamp: datetime | None = None
     # TODO: Check if this is still used!
     value: str | None = None
@@ -72,7 +72,7 @@ class HeatingPower(Base):
 class AcPower(Base):
     """AcPower model represents the AC power."""
 
-    type: str  # TODO: use Enum for this
+    type: str  # only "POWER" seen; a discriminator, kept as str
     timestamp: datetime
     value: Power
 

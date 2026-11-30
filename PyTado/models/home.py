@@ -4,7 +4,13 @@ from typing import Any, Dict
 from pydantic import model_validator
 
 from PyTado.models.util import Base
-from PyTado.types import BatteryState, Presence
+from PyTado.types import (
+    AirFreshness,
+    BatteryState,
+    HumidityLevel,
+    Presence,
+    TemperatureLevel,
+)
 
 
 class User(Base):
@@ -136,7 +142,7 @@ class MobileDevice(Base):
 
 
 class Freshness(Base):
-    value: str  # TODO: use Enum or similar
+    value: AirFreshness
     last_open_window: datetime
 
 
@@ -147,8 +153,8 @@ class RoomComfortCoordinate(Base):
 
 class RoomComfort(Base):
     room_id: int
-    temperature_level: str | None = None  # TODO: use Enum or similar
-    humidity_level: str | None = None  # TODO: use Enum or similar
+    temperature_level: TemperatureLevel | None = None
+    humidity_level: HumidityLevel | None = None
     coordinate: RoomComfortCoordinate | None = None
 
 
