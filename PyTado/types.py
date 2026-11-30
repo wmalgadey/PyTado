@@ -27,20 +27,19 @@ class StrEnumMissing(StrEnum):
     The `__str__` method is overridden to return the enum member's name as its string
     representation.
 
-    This class is useful for debugging and gracefully handling unexpected enum values, but
-    the `_missing_` method can be removed if not needed.
+    Do not remove `_missing_`: model fields typed with these enums rely on it, so that a value
+    tado adds later (or one we don't know yet) doesn't make parsing the whole response fail.
+    Because these are `StrEnum`s, members also compare equal to their plain string value.
     """
 
     def __str__(self) -> str:
         return self.name
 
     @classmethod
-    def _missing_(cls, value: Any) -> Any:  # pragma: no cover
-        """Debug missing enum values and return a missing value.
-        (This is just for debugging, can be removed if not needed anymore)
-        """
+    def _missing_(cls, value: Any) -> Any:
+        """Log an unknown value and return a member for it instead of raising."""
         logger.debug("enum %s is missing key %r", cls, value)
-        unknown_enum_val = str.__new__(cls)
+        unknown_enum_val = str.__new__(cls, value)
         unknown_enum_val._name_ = str(value)
         unknown_enum_val._value_ = value
         return unknown_enum_val
@@ -205,3 +204,33 @@ class Unit(StrEnumMissing):
 
     M3 = "m3"
     KWH = "kWh"
+
+
+class AirFreshness(StrEnumMissing):
+    """How fresh the air in the home is (air comfort)"""
+
+    FRESH = "FRESH"
+    FAIR = "FAIR"
+    STALE = "STALE"
+
+
+class TemperatureLevel(StrEnumMissing):
+    """How a room's temperature feels (air comfort)"""
+
+    COLD = "COLD"
+    COMFY = "COMFY"
+    HOT = "HOT"
+
+
+class HumidityLevel(StrEnumMissing):
+    """How a room's humidity feels (air comfort)"""
+
+    DRY = "DRY"
+    COMFY = "COMFY"
+    HUMID = "HUMID"
+
+
+class MountingState(StrEnumMissing):
+    """Mounting state of a tado X device; other values are kept as they come"""
+
+    CALIBRATED = "CALIBRATED"

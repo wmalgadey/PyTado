@@ -3,7 +3,7 @@ from typing import Any, Self
 from pydantic import model_validator
 
 from PyTado.models.util import Base
-from PyTado.types import BatteryState, ConnectionState, OverlayMode
+from PyTado.types import BatteryState, ConnectionState, MountingState, OverlayMode
 
 
 class Connection(Base):
@@ -17,7 +17,7 @@ class Device(Base):
     type: str
     firmware_version: str
     connection: Connection
-    mounting_state: str | None = None  # TODO: Use Enum or something similar
+    mounting_state: MountingState | None = None
     battery_state: BatteryState | None = None
     child_lock_enabled: bool | None = None
     temperature_as_measured: float | None = None
