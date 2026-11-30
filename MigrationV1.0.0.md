@@ -53,6 +53,7 @@ from PyTado.interface import Tado
 from PyTado.interface.api import TadoX
 
 tado = Tado()
+print("Open:", tado.device_verification_url())  # log in there, then:
 tado.device_activation()
 if not isinstance(tado.client, TadoX):
     raise TypeError("This is not a Tado X client")
@@ -419,6 +420,7 @@ They are also available through the `Tado` client directly with the same name an
 ```py
 from PyTado.interface import Tado
 tado = Tado()
+print("Open:", tado.device_verification_url())  # log in there, then:
 tado.device_activation()
 zone = tado.get_zone(1)
 assert zone.get_historic(datetime.date.today()) == tado.get_historic(1, datetime.date.today())
