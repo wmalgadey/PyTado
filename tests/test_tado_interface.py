@@ -145,7 +145,9 @@ class TestTadoInterface(unittest.TestCase):
         for maintaining authentication sessions.
         """
         tado = Tado()
-        with mock.patch.object(tado._http, "_token_refresh", new="mock_refresh_token"):
+        with mock.patch.object(
+            tado._http._token_manager, "get_token", return_value="mock_refresh_token"
+        ):
             self.assertEqual(tado.get_refresh_token(), "mock_refresh_token")
 
     def test_rate_limit_info(self):
