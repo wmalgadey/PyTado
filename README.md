@@ -39,11 +39,11 @@ cause discomfort and inconvenience to others.
 
 The 1.x API is not compatible with 0.x. See the [migration guide](https://github.com/wmalgadey/PyTado/blob/master/MigrationV1.0.0.md).
 
-Pin the line you need, e.g. `python-tado~=0.18.17` for the old API or `python-tado>=1.0.1,<2` for the new one.
+Pin the line you need, e.g. `python-tado~=0.18.17` for the old API or `python-tado>=1.0.1,<2` for the new one. Until 1.0.1 final is out, the new API is only available as a release candidate: `pip install --pre "python-tado>=1.0.1rc1,<2"`.
 
 ### Releases to avoid
 
-- **0.19.4** contains the 1.x API by mistake, even though its version number says 0.19. It is yanked on PyPI. Use 0.19.5 (old API) or 1.0.1 or later (new API) instead.
+- **0.19.4** contains the 1.x API by mistake, even though its version number says 0.19. It is being yanked on PyPI (once 0.19.5 is out). Use 0.19.5 (old API) or 1.0.1 or later (new API) instead.
 - **1.0.0** was uploaded to PyPI by mistake (from the 0.19.3 tag) and then deleted. PyPI never accepts a version number twice, so the first stable 1.x release is **1.0.1**.
 - **0.19.3** was never published to PyPI.
 
