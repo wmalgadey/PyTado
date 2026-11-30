@@ -2,6 +2,8 @@
 
 ## Summary
 
+> **Note on version numbers:** the first stable 1.x release is **1.0.1**. Version 1.0.0 was uploaded to PyPI by mistake in September 2026 and withdrawn; PyPI does not accept the same version again. 0.19.3 (never on PyPI) and 0.19.4 already contained this new API; 0.19.5 is the old API again.
+
 The migration from 0.x.x to 1.0.0 introduces several breaking changes that require updates to your codebase. This document outlines the key changes and provides guidance on how to adapt your code accordingly.
 
 Version 1.0.0 introduces proper support for Tado X and separation of Tado v2/v3/v3+ and Tado X. The Clients both inherit from the `BaseTado` abstract base class and share common functionality to ensure maximum compatibility. Some functions however are only available in one of the two clients, some others have different signatures. Also API-response validation and parsing with pydantic was introduced. Functionality for Zones has been moved to the `Zone` class for Tado v2/v3/v3+ and to the `Room` class for Tado X. Both inherit from `BaseZone` and share common functionality. Like with the clients, some functions are only available in one of the two classes, some others have different signatures.
