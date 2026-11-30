@@ -39,7 +39,7 @@ cause discomfort and inconvenience to others.
 
 The 1.x API is not compatible with 0.x. See the [migration guide](https://github.com/wmalgadey/PyTado/blob/master/MigrationV1.0.0.md).
 
-Pin the line you need, e.g. `python-tado~=0.18.17` for the old API or `python-tado>=1.0.1,<2` for the new one. Until 1.0.1 final is out, the new API is only available as a release candidate: `pip install --pre "python-tado>=1.0.1rc1,<2"`.
+Pin the line you need, e.g. `python-tado~=0.18.17` for the old API or `python-tado>=1.0.1,<2` for the new one. Until 1.0.1 final is out, the new API is only available as a release candidate: `pip install --pre "python-tado>=1.0.1rc2,<2"`.
 
 ### Releases to avoid
 
