@@ -2,6 +2,7 @@
 PyTado API factory to use app.tado.com or hops.tado.com
 """
 
+import warnings
 from typing import Callable, Self
 
 import requests
@@ -13,7 +14,11 @@ from PyTado.token_manager import TokenManagerInterface
 
 
 class TadoClientInitializer:
-    """Class to authenticate and get the Tado client."""
+    """Class to authenticate and get the Tado client.
+
+    Deprecated: use ``PyTado.interface.Tado`` and its typed ``client`` property instead.
+    This class will be removed in 2.0.
+    """
 
     http: Http
     debug: bool = False
@@ -33,6 +38,12 @@ class TadoClientInitializer:
         token_manager: TokenManagerInterface | None = None,
     ):
         """Takes the same login options as PyTado.interface.Tado."""
+        warnings.warn(
+            "TadoClientInitializer is deprecated and will be removed in 2.0. "
+            "Use PyTado.interface.Tado and its typed 'client' property instead.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
         self.token_file_path = token_file_path
         self.saved_refresh_token = saved_refresh_token
         self.http_session = http_session

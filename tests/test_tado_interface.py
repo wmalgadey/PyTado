@@ -160,3 +160,31 @@ class TestTadoInterface(unittest.TestCase):
         quota = {"per-day": "1000", "window-seconds": "86400", "remaining": "987"}
         with mock.patch.object(tado._http, "_rate_limit", new=quota):
             self.assertEqual(tado.rate_limit_info(), quota)
+
+    def test_client_is_typed_api_client(self):
+        """client returns the detected API client after activation."""
+        from PyTado.interface import api
+
+        with mock.patch("PyTado.http.Http._check_x_line_generation", return_value=False):
+            tado = Tado()
+            tado.device_activation()
+            assert isinstance(tado.client, api.Tado)
+            assert tado.client is tado.client  # same instance as the delegated calls
+
+        with mock.patch("PyTado.http.Http._check_x_line_generation", return_value=True):
+            tado_x = Tado()
+            tado_x.device_activation()
+            assert isinstance(tado_x.client, api.TadoX)
+
+    def test_client_before_activation_raises(self):
+        """client raises like the delegated calls while the device isn't activated."""
+        from PyTado.exceptions import TadoException
+
+        tado = Tado()
+        with mock.patch.object(
+            tado._http,
+            "_device_activation_status",
+            new=DeviceActivationStatus.PENDING,
+        ):
+            with self.assertRaises(TadoException):
+                _ = tado.client

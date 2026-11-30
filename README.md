@@ -33,7 +33,7 @@ cause discomfort and inconvenience to others.
 
 | Line | API | Status | Branch |
 | ---- | --- | ------ | ------ |
-| **1.x** (from 1.0.1) | New typed API: pydantic models instead of `dict`, separate clients for tado v2/v3/v3+ (`Tado`) and tado X (`TadoX`), `TadoClientInitializer`, token managers that share one login between processes. Needs `pydantic` 2. | Under active development | `master` |
+| **1.x** (from 1.0.1) | New typed API: pydantic models instead of `dict`, separate clients for tado v2/v3/v3+ and tado X behind `PyTado.interface.Tado` (typed via `tado.client`), token managers that share one login between processes. Needs `pydantic` 2. | Under active development | `master` |
 | **0.18.x** | Old API: methods return plain `dict`/`list`, one `Tado` class for all devices. | Maintained, bug fixes and backports | `support/0.18` |
 | **0.19.x** | Same old API as 0.18.x (0.19.0 brought the OAuth device flow, child lock and flow temperature optimization, which were all backported to 0.18.x). | Frozen, use 0.18.x | `support/0.19` |
 
@@ -142,6 +142,31 @@ def main() -> None:
 if __name__ == "__main__":
     main()
 ```
+
+### Typed access to the client
+
+`Tado` forwards every other call (`get_zones()`, `get_zone_states()`, …) to the client for your
+tado generation, but a type checker only sees `Any` for these calls. For typed results, use the
+`client` property. It returns `PyTado.interface.api.Tado` (tado v2/v3/v3+) or
+`PyTado.interface.api.TadoX` (tado X):
+
+```python
+from PyTado.interface import Tado
+from PyTado.interface.api import TadoX
+
+tado = Tado(token_file_path="/var/tado/refresh_token")
+# ... device activation as above ...
+
+client = tado.client
+zones = client.get_zones()  # typed: list[TadoZone] | list[TadoRoom]
+
+if isinstance(client, TadoX):
+    # functions only tado X has, e.g. boosting all rooms at once
+    client.boost_all_heating()
+```
+
+`PyTado.factory.TadoClientInitializer` is deprecated since 1.0.1 and will be removed in 2.0. Use
+`PyTado.interface.Tado` instead.
 
 Note: For developers, there is an `example.py` script in `examples/` which is configured to fetch data from your account.
 You can then invoke `python examples/example.py`.
