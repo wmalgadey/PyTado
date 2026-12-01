@@ -2,7 +2,6 @@
 Adapter to represent a tado zones and state for my.tado.com API.
 """
 
-import logging
 from datetime import datetime, timedelta
 from functools import cached_property
 from typing import Any, final, overload
@@ -13,6 +12,7 @@ from PyTado.const import (
 )
 from PyTado.exceptions import TadoException
 from PyTado.http import Action, Mode, TadoRequest
+from PyTado.logger import get_logger
 from PyTado.models import line_x, pre_line_x
 from PyTado.models.pre_line_x.schedule import Schedule, Schedules
 from PyTado.models.pre_line_x.zone import Capabilities, ZoneControl
@@ -33,7 +33,7 @@ from PyTado.types import (
 )
 from PyTado.zone.base_zone import BaseZone
 
-_LOGGER = logging.getLogger(__name__)
+_LOGGER = get_logger(__name__)
 
 
 @final

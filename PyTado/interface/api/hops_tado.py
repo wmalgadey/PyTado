@@ -9,7 +9,7 @@ import requests
 from PyTado.exceptions import TadoNotSupportedException
 from PyTado.http import Action, Domain, Endpoint, TadoXRequest
 from PyTado.interface.api.base_tado import TadoBase
-from PyTado.logger import Logger
+from PyTado.logger import get_logger
 from PyTado.models.home import AirComfort
 from PyTado.models.line_x.device import Device, DevicesResponse
 from PyTado.models.line_x.installation import Installation
@@ -20,7 +20,7 @@ from PyTado.models.pre_line_x.flow_temperature_optimization import (
 from PyTado.models.return_models import SuccessResult
 from PyTado.zone.hops_zone import TadoRoom
 
-_LOGGER = Logger(__name__)
+_LOGGER = get_logger(__name__)
 
 
 @final

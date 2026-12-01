@@ -115,6 +115,22 @@ from PyTado.token_manager import DeviceTokenManager
 tado = Tado(token_manager=DeviceTokenManager())
 ```
 
+### Logging
+
+PyTado logs to loggers below `PyTado` (e.g. `PyTado.http`) and adds no output of its own, so your
+application's logging configuration decides what is shown:
+
+```python
+import logging
+
+logging.basicConfig(level=logging.INFO)
+logging.getLogger("PyTado").setLevel(logging.DEBUG)  # PyTado details only
+```
+
+`Tado(debug=True)` sets the `PyTado` logger to DEBUG, and if logging isn't configured at all it also
+prints to stderr. Bearer tokens, access/refresh tokens and device codes are masked in all PyTado log
+messages, including the request and response logs at DEBUG level.
+
 ## Example code
 
 ```python

@@ -1,15 +1,15 @@
 """Token manager that keeps the refresh token in memory and optionally in a file."""
 
 import json
-import logging
 import os
 from pathlib import Path
 from typing import Any
 
 from PyTado.exceptions import TadoException
+from PyTado.logger import get_logger
 from PyTado.token_manager.token_manager_interface import TokenManagerInterface
 
-_LOGGER = logging.getLogger(__name__)
+_LOGGER = get_logger(__name__)
 
 
 class FileTokenManager(TokenManagerInterface):

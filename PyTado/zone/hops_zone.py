@@ -2,7 +2,6 @@
 Adapter to represent a tado zones and state for hops.tado.com (Tado X) API.
 """
 
-import logging
 from datetime import datetime, timedelta
 from functools import cached_property
 from typing import TYPE_CHECKING, Any, final, overload
@@ -10,6 +9,7 @@ from typing import TYPE_CHECKING, Any, final, overload
 from PyTado import const
 from PyTado.exceptions import TadoException
 from PyTado.http import Action, Mode, TadoXRequest
+from PyTado.logger import get_logger
 from PyTado.models import pre_line_x
 from PyTado.models.home import HomeState
 from PyTado.models.line_x.device import Device, DevicesResponse, DevicesRooms
@@ -38,7 +38,7 @@ from PyTado.zone.base_zone import BaseZone
 if TYPE_CHECKING:
     from PyTado.interface.api.hops_tado import TadoX  # pragma: no cover
 
-_LOGGER = logging.getLogger(__name__)
+_LOGGER = get_logger(__name__)
 
 
 @final

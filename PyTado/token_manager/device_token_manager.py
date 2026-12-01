@@ -1,7 +1,6 @@
 """Token manager that several processes on one machine can share."""
 
 import json
-import logging
 import os
 import sys
 import tempfile
@@ -12,10 +11,11 @@ from contextlib import contextmanager
 from typing import Any
 
 from PyTado.exceptions import TadoException
+from PyTado.logger import get_logger
 from PyTado.token_manager.can_manage_device_activation import CanManageDeviceActivation
 from PyTado.token_manager.file_token_manager import FileTokenManager
 
-_LOGGER = logging.getLogger(__name__)
+_LOGGER = get_logger(__name__)
 
 _APP_NAME = "PyTado"
 

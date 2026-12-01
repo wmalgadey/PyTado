@@ -29,9 +29,9 @@ from pydantic import (
 )
 from pydantic.alias_generators import to_camel
 
-from PyTado.logger import Logger
+from PyTado.logger import get_logger
 
-LOGGER = Logger(__name__)
+LOGGER = get_logger(__name__)
 
 
 class Base(BaseModel):

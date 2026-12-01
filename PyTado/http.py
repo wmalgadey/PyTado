@@ -4,7 +4,6 @@ Do all the API HTTP heavy lifting in this file
 
 import enum
 import json
-import logging
 import pprint
 import threading
 import time
@@ -26,7 +25,7 @@ from PyTado.exceptions import (
     TadoRateLimitException,
     TadoWrongCredentialsException,
 )
-from PyTado.logger import Logger
+from PyTado.logger import enable_debug_logging, get_logger
 from PyTado.token_manager import (
     CanManageDeviceActivation,
     DummyDeviceManager,
@@ -34,7 +33,7 @@ from PyTado.token_manager import (
     TokenManagerInterface,
 )
 
-_LOGGER = Logger(__name__)
+_LOGGER = get_logger(__name__)
 
 
 class Endpoint(enum.StrEnum):
@@ -190,9 +189,7 @@ class Http:
             )
 
         if debug:
-            _LOGGER.setLevel(logging.DEBUG)
-        else:
-            _LOGGER.setLevel(logging.WARNING)
+            enable_debug_logging()
 
         self._retries = Retry(
             total=_DEFAULT_RETRIES,
