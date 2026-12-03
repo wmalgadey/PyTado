@@ -190,13 +190,25 @@ class NextTimeBlock(Base):
     start: datetime
 
 
+class Preparation(Base):
+    """Preparation model represents an active Early Start (preheating) phase.
+
+    The API sends ``null`` while no Early Start is running and this object while
+    the zone is preheating towards the setting of the upcoming time block.
+    """
+
+    tado_mode: Presence | None = None
+    end: datetime | None = None
+    setting: Setting | None = None
+
+
 class ZoneState(Base):  # pylint: disable=too-many-instance-attributes
     """ZoneState model represents the state of a zone."""
 
     tado_mode: Presence
     geolocation_override: bool
     geolocation_override_disable_time: str | None = None
-    preparation: str | None = None
+    preparation: Preparation | None = None
     setting: Setting
     overlay_type: str | None = None
     overlay: Overlay | None = None

@@ -76,6 +76,20 @@ class TadoZoneTestCase(common.TadoBaseTestCase, is_x_line=False):
         assert mode.available is True
 
     @responses.activate
+    def test_tadov2_heating_early_start(self):
+        """Test active Early Start returns preparation as object (issue #416)."""
+        self.set_state_fixture("tadov2.heating.early_start.json")
+        mode = self.tado_client.get_zone(1)
+
+        assert mode.preparation is not None
+        assert mode.preparation.tado_mode == Presence.HOME
+        assert mode.preparation.end == datetime.fromisoformat("2020-03-10T17:00:00Z")
+        assert mode.preparation.setting is not None
+        assert mode.preparation.setting.power == Power.ON
+        assert mode.preparation.setting.temperature is not None
+        assert mode.preparation.setting.temperature.celsius == 23.0
+
+    @responses.activate
     def test_my_api_issue_88(self):
         """Test smart ac cool mode."""
         self.set_state_fixture("my_api_issue_88.termination_condition.json")
