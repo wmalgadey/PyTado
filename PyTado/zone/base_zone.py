@@ -101,7 +101,6 @@ class BaseZone:
         """
         Raw state of the zone/room.
         """
-        pass
 
     @cached_property
     @abstractmethod
@@ -109,7 +108,6 @@ class BaseZone:
         """
         Raw room data.
         """
-        pass
 
     @property
     @abstractmethod
@@ -117,7 +115,6 @@ class BaseZone:
         """
         Name of the zone/room.
         """
-        pass
 
     @property
     @abstractmethod
@@ -125,7 +122,6 @@ class BaseZone:
         """
         List of devices (e.g. Thermostats) in the zone/room.
         """
-        pass
 
     @property
     @abstractmethod
@@ -133,7 +129,6 @@ class BaseZone:
         """
         Current temperature in the zone/room.
         """
-        pass
 
     @property
     @abstractmethod
@@ -141,7 +136,6 @@ class BaseZone:
         """
         Target temperature in the zone/room.
         """
-        pass
 
     @property
     @abstractmethod
@@ -149,7 +143,6 @@ class BaseZone:
         """
         Open window detection in the zone/room.
         """
-        pass
 
     @property
     @abstractmethod
@@ -157,7 +150,6 @@ class BaseZone:
         """
         Open window expiry time in seconds.
         """
-        pass
 
     @property
     @abstractmethod
@@ -165,7 +157,6 @@ class BaseZone:
         """
         Current HVAC mode in the zone/room.
         """
-        pass
 
     @property
     @abstractmethod
@@ -173,7 +164,6 @@ class BaseZone:
         """
         Current HVAC action in the zone/room.
         """
-        pass
 
     @property
     @abstractmethod
@@ -181,7 +171,6 @@ class BaseZone:
         """
         Current humidity in the zone/room.
         """
-        pass
 
     @property
     @abstractmethod
@@ -189,7 +178,6 @@ class BaseZone:
         """
         Heating power percentage in the zone/room.
         """
-        pass
 
     @property
     @abstractmethod
@@ -197,7 +185,6 @@ class BaseZone:
         """
         Current Presence State in the Home.
         """
-        pass
 
     @property
     @abstractmethod
@@ -205,7 +192,6 @@ class BaseZone:
         """
         Current Presence Setting (e.g. manually set or automatically) in the Home.
         """
-        pass
 
     @property
     @abstractmethod
@@ -213,7 +199,6 @@ class BaseZone:
         """
         Zone/Room availability status (e.g. online or offline).
         """
-        pass
 
     @property
     @abstractmethod
@@ -221,7 +206,6 @@ class BaseZone:
         """
         termination type (manual, timer, next time block) if manual control is active.
         """
-        pass
 
     @property
     @abstractmethod
@@ -230,7 +214,6 @@ class BaseZone:
         Remaining time in seconds until the overlay expires
         if manual control is active and set to timer.
         """
-        pass
 
     @property
     @abstractmethod
@@ -238,7 +221,6 @@ class BaseZone:
         """
         Timestamp when the overlay will expire if manual control is active and set to timer.
         """
-        pass
 
     @property
     @abstractmethod
@@ -246,7 +228,6 @@ class BaseZone:
         """
         Default termination type (manual, timer, next time block) for this Zone/Room.
         """
-        pass
 
     @property
     @abstractmethod
@@ -254,7 +235,6 @@ class BaseZone:
         """
         Duration in seconds for the default overlay termination if set to timer.
         """
-        pass
 
     @property
     @abstractmethod
@@ -262,7 +242,6 @@ class BaseZone:
         """
         Timestamp when the next schedule time block starts.
         """
-        pass
 
     @property
     @abstractmethod
@@ -270,7 +249,6 @@ class BaseZone:
         """
         Heating in boost mode.
         """
-        pass
 
     @property
     def power(self) -> Power:
@@ -292,7 +270,6 @@ class BaseZone:
             ZoneType | None: The type of zone (HEATING/HOT_WATER/AIR_CONDITIONING)
                             or None if not set
         """
-        pass
 
     @property
     def setting(self) -> line_x.Setting | pre_line_x.Setting:
@@ -314,7 +291,6 @@ class BaseZone:
             bool: True if the zone is under manual control (overlay is active),
                  False if following the automated schedule
         """
-        pass
 
     def get_climate(self) -> Climate:
         """
@@ -364,7 +340,6 @@ class BaseZone:
             - timetable: Timetable
             - day: DayType | None
         """
-        pass
 
     @overload
     def set_schedule(
@@ -391,7 +366,6 @@ class BaseZone:
             - timetable: Timetable
             - day: DayType
         """
-        pass
 
     @abstractmethod
     def reset_zone_overlay(self) -> None:
@@ -400,7 +374,6 @@ class BaseZone:
         This cancels any temporary temperature settings or mode changes and
         returns the zone to following its configured schedule.
         """
-        pass
 
     @overload
     def set_zone_overlay(
@@ -468,4 +441,3 @@ class BaseZone:
             - horizontal_swing: HorizontalSwing | None = None
 
         """
-        pass

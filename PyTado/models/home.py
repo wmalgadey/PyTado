@@ -1,5 +1,5 @@
 from datetime import date, datetime
-from typing import Any, Dict
+from typing import Any
 
 from pydantic import model_validator
 
@@ -50,7 +50,7 @@ class Temperature(Base):
 
     @model_validator(mode="before")
     @classmethod
-    def __pre_deserialize__(cls, d: Dict[Any, Any]) -> Dict[Any, Any]:
+    def __pre_deserialize__(cls, d: dict[Any, Any]) -> dict[Any, Any]:
         if d.get("value", None) is not None:
             d["celsius"] = d["value"]
             d["fahrenheit"] = float(d["value"]) * 9 / 5 + 32

@@ -131,18 +131,15 @@ class TadoZone(BaseZone):
     def current_hvac_action(self) -> HvacAction:
         # TODO(v2/v3): Check if this is correct
         if self.power == Power.ON:
-            if self._raw_state.activity_data_points.heating_power:
-                if self._raw_state.activity_data_points.heating_power.percentage > 0:
-                    return HvacAction.HEATING
-            if self._raw_state.activity_data_points.ac_power:
-                if self._raw_state.activity_data_points.ac_power.value == "ON":
-                    return (
-                        TADO_MODES_TO_HVAC_ACTION.get(
-                            self._raw_state.setting.mode, HvacAction.COOLING
-                        )
-                        if self._raw_state.setting.mode
-                        else HvacAction.COOLING
-                    )
+            points = self._raw_state.activity_data_points
+            if points.heating_power and points.heating_power.percentage > 0:
+                return HvacAction.HEATING
+            if points.ac_power and points.ac_power.value == "ON":
+                return (
+                    TADO_MODES_TO_HVAC_ACTION.get(self._raw_state.setting.mode, HvacAction.COOLING)
+                    if self._raw_state.setting.mode
+                    else HvacAction.COOLING
+                )
             return HvacAction.IDLE
         return HvacAction.OFF
 
@@ -311,7 +308,7 @@ class TadoZone(BaseZone):
             raise TadoException("Invalid response from Tado API")
 
         if "id" not in data:
-            raise TadoException(f'Returned data did not contain "id" : {str(data)}')
+            raise TadoException(f'Returned data did not contain "id" : {data!s}')
 
         return Timetable(data["id"])
 

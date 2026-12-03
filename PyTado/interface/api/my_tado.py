@@ -140,7 +140,7 @@ class Tado(TadoBase):
             raise TadoException("Invalid response from Tado API")
 
         if "id" not in data:
-            raise TadoException(f'Returned data did not contain "id" : {str(data)}')
+            raise TadoException(f'Returned data did not contain "id" : {data!s}')
 
         return Timetable(data["id"])
 

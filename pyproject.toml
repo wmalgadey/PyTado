@@ -86,3 +86,7 @@ search_path = [ "../PyTado" ]
 
 [tool.pydoc-markdown.renderer]
 type = "markdown"
+
+[tool.ruff.lint]
+# Package name PyTado is intentionally CamelCase
+ignore = ["N999"]

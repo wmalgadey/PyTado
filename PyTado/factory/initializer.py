@@ -3,7 +3,8 @@ PyTado API factory to use app.tado.com or hops.tado.com
 """
 
 import warnings
-from typing import Callable, Self
+from collections.abc import Callable
+from typing import Self
 
 import requests
 

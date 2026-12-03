@@ -24,7 +24,7 @@ import multiprocessing
 import os
 import sys
 import tempfile
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 
 def client(name, data_dir, barrier, results, rounds):
@@ -44,7 +44,7 @@ def client(name, data_dir, barrier, results, rounds):
             http.device_activation()
         for _ in range(rounds):
             barrier.wait(120)
-            http._refresh_at = datetime.now(timezone.utc) - timedelta(seconds=1)
+            http._refresh_at = datetime.now(UTC) - timedelta(seconds=1)
             http._refresh_token()
         out["end"] = str(http.device_activation_status)
         out["quota"] = http.rate_limit

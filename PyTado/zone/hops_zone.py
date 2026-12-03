@@ -189,9 +189,7 @@ class TadoRoom(BaseZone):
 
     @property
     def boost(self) -> bool:
-        if self._raw_state.boost_mode:
-            return True
-        return False
+        return bool(self._raw_state.boost_mode)
 
     @property
     def next_time_block_start(self) -> datetime | None:

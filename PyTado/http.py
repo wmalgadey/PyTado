@@ -9,7 +9,7 @@ import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from urllib.parse import urlencode
 
@@ -123,8 +123,6 @@ class TadoResponse:
     """Unimplemented Response Container
     todo: implement response parser"""
 
-    pass
-
 
 _DEFAULT_TIMEOUT = 10
 _DEFAULT_RETRIES = 5
@@ -202,7 +200,7 @@ class Http:
             max_retries=self._retries,
         )
 
-        self._refresh_at = datetime.now(timezone.utc) + timedelta(minutes=10)
+        self._refresh_at = datetime.now(UTC) + timedelta(minutes=10)
         # tado refresh tokens are single use: only one thread may refresh at a time.
         # Re-entrant, because token_update_callback runs while it is held and may
         # call back into this client.
@@ -381,7 +379,7 @@ class Http:
             response = self._session.send(prepped, timeout=_DEFAULT_TIMEOUT)
         except TadoWrongCredentialsException as e:
             _LOGGER.error("Credentials Exception: %s", e)
-            raise e
+            raise
         except requests.exceptions.Timeout as e:
             _LOGGER.error("Request timed out after %ss", _DEFAULT_TIMEOUT)
             raise TadoException(f"Request timed out: {type(e).__name__}") from e
@@ -478,7 +476,7 @@ class Http:
         expires_in = float(data["expires_in"])
         refresh_token = data["refresh_token"]
 
-        self._refresh_at = datetime.now(timezone.utc)
+        self._refresh_at = datetime.now(UTC)
         self._refresh_at = self._refresh_at + timedelta(seconds=expires_in)
         # We subtract 30 seconds from the correct refresh time.
         # Then we have a 30 seconds timespan to get a new refresh_token
@@ -524,15 +522,14 @@ class Http:
         # Clients in other processes that share the token are kept apart by the
         # device manager's lock (always taken first, so the order is the same
         # everywhere). It may already be held by this thread.
-        with self._device_manager.lock_device_activation():
-            with self._refresh_lock:
-                return self._refresh_token_locked(refresh_token, force_refresh)
+        with self._device_manager.lock_device_activation(), self._refresh_lock:
+            return self._refresh_token_locked(refresh_token, force_refresh)
 
     def _refresh_token_locked(
         self, refresh_token: str | None, force_refresh: bool
     ) -> bool:
         """Refresh the OAuth token; the caller holds the refresh lock."""
-        if self._refresh_at >= datetime.now(timezone.utc) and not force_refresh:
+        if self._refresh_at >= datetime.now(UTC) and not force_refresh:
             return True
 
         url = "https://login.tado.com/oauth2/token"
@@ -622,8 +619,8 @@ class Http:
             return None
 
         if expires_at.tzinfo is None:
-            expires_at = expires_at.replace(tzinfo=timezone.utc)
-        if expires_at <= datetime.now(timezone.utc):
+            expires_at = expires_at.replace(tzinfo=UTC)
+        if expires_at <= datetime.now(UTC):
             return None
 
         _LOGGER.debug("Using the pending device activation of another client")
@@ -661,7 +658,7 @@ class Http:
 
         # Stored as an absolute time, so a client that reads it later knows when it ends.
         device_flow_data["expires_at"] = (
-            datetime.now(timezone.utc)
+            datetime.now(UTC)
             + timedelta(seconds=device_flow_data["expires_in"])
         ).isoformat()
 
@@ -685,7 +682,7 @@ class Http:
 
         self._expires_at = datetime.fromisoformat(device_flow_data["expires_at"])
         if self._expires_at.tzinfo is None:
-            self._expires_at = self._expires_at.replace(tzinfo=timezone.utc)
+            self._expires_at = self._expires_at.replace(tzinfo=UTC)
 
         _LOGGER.info(
             "Waiting for user to authorize the device. Expires at %s",
@@ -696,7 +693,7 @@ class Http:
 
     def _check_device_activation(self) -> bool:
         if self._expires_at is not None and datetime.timestamp(
-            datetime.now(timezone.utc)
+            datetime.now(UTC)
         ) > datetime.timestamp(self._expires_at):
             # Another client may have finished this activation in the meantime.
             with self._device_manager.lock_device_activation():

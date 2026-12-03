@@ -4,7 +4,8 @@ PyTado interface abstraction to use app.tado.com or hops.tado.com
 
 import functools
 import warnings
-from typing import Any, Callable, TypeVar, cast
+from collections.abc import Callable
+from typing import Any, TypeVar, cast
 
 import requests
 

@@ -6,9 +6,9 @@ from PyTado.models.line_x.schedule import Schedule, SetSchedule
 __all__ = [
     "Device",
     "DevicesRooms",
+    "Installation",
     "RoomState",
     "Schedule",
     "SetSchedule",
     "Setting",
-    "Installation",
 ]
