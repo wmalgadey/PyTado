@@ -214,9 +214,9 @@ class TadoZone(BaseZone):
         return self._raw_room.name
 
     @property
-    def preparation(self) -> str | None:
+    def preparation(self) -> pre_line_x.Preparation | None:
         """
-        Get the preparation state of the zone
+        Get the active Early Start (preheating) phase of the zone, None if inactive
         """
 
         return self._raw_state.preparation
