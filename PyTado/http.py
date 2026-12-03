@@ -469,11 +469,10 @@ class Http:
                 response = self._session.request(
                     "post",
                     url,
-                    params=data,
                     timeout=_DEFAULT_TIMEOUT,
-                    data=json.dumps({}).encode("utf8"),
+                    data=urlencode(data),
                     headers={
-                        "Content-Type": "application/json",
+                        "Content-Type": "application/x-www-form-urlencoded",
                         "Referer": "https://app.tado.com/",
                     },
                 )
@@ -535,11 +534,10 @@ class Http:
             response = self._session.request(
                 method="post",
                 url=url,
-                params=data,
                 timeout=_DEFAULT_TIMEOUT,
-                data=json.dumps({}).encode("utf8"),
+                data=urlencode(data),
                 headers={
-                    "Content-Type": "application/json",
+                    "Content-Type": "application/x-www-form-urlencoded",
                     "Referer": "https://app.tado.com/",
                 },
             )
@@ -582,11 +580,14 @@ class Http:
             token_response = self._session.request(
                 method="post",
                 url="https://login.tado.com/oauth2/token",
-                params={
-                    "client_id": CLIENT_ID_DEVICE,
-                    "device_code": self._device_flow_data["device_code"],
-                    "grant_type": "urn:ietf:params:oauth:grant-type:device_code",
-                },
+                data=urlencode(
+                    {
+                        "client_id": CLIENT_ID_DEVICE,
+                        "device_code": self._device_flow_data["device_code"],
+                        "grant_type": "urn:ietf:params:oauth:grant-type:device_code",
+                    }
+                ),
+                headers={"Content-Type": "application/x-www-form-urlencoded"},
             )
         except requests.exceptions.ConnectionError as e:
             raise TadoException(e) from e
