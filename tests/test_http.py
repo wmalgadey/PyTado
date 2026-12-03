@@ -5,6 +5,7 @@ import io
 import json
 import unittest
 from unittest import mock
+from urllib.parse import urlparse
 import responses
 
 from PyTado.const import CLIENT_ID_DEVICE
@@ -167,7 +168,7 @@ class TestHttp(unittest.TestCase):
         instance._refresh_at = datetime.now(timezone.utc) - timedelta(seconds=1)
         instance._refresh_token()
 
-        oauth_calls = [c for c in responses.calls if "login.tado.com" in c.request.url]
+        oauth_calls = [c for c in responses.calls if urlparse(c.request.url).hostname == "login.tado.com"]
         self.assertTrue(oauth_calls)
         for call in oauth_calls:
             self.assertNotIn("?", call.request.url)
