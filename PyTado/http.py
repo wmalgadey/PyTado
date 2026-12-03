@@ -16,7 +16,6 @@ from urllib.parse import urlencode
 import requests
 import requests.adapters
 from urllib3 import Retry
-from urllib3.exceptions import MaxRetryError
 
 from PyTado import __version__
 from PyTado.const import CLIENT_ID_DEVICE, HTTP_CODES_OK
@@ -383,9 +382,6 @@ class Http:
         except TadoWrongCredentialsException as e:
             _LOGGER.error("Credentials Exception: %s", e)
             raise e
-        except MaxRetryError as e:
-            _LOGGER.error("Max retries exceeded: %s", e)
-            raise TadoException(e) from e
         except requests.exceptions.Timeout as e:
             _LOGGER.error("Request timed out after %ss", _DEFAULT_TIMEOUT)
             raise TadoException(f"Request timed out: {type(e).__name__}") from e
