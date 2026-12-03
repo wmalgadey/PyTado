@@ -379,13 +379,16 @@ class Http:
         prepped.hooks["response"].append(self._log_response)
 
         try:
-            response = self._session.send(prepped)
+            response = self._session.send(prepped, timeout=_DEFAULT_TIMEOUT)
         except TadoWrongCredentialsException as e:
             _LOGGER.error("Credentials Exception: %s", e)
             raise e
         except MaxRetryError as e:
             _LOGGER.error("Max retries exceeded: %s", e)
             raise TadoException(e) from e
+        except requests.exceptions.Timeout as e:
+            _LOGGER.error("Request timed out after %ss", _DEFAULT_TIMEOUT)
+            raise TadoException(f"Request timed out: {type(e).__name__}") from e
 
         self._store_rate_limit(response)
 
