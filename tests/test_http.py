@@ -5,6 +5,7 @@ import io
 import json
 import unittest
 from unittest import mock
+from urllib.parse import urlparse
 import responses
 
 from PyTado.const import CLIENT_ID_DEVICE
@@ -140,7 +141,7 @@ class TestHttp(unittest.TestCase):
             responses.POST,
             "https://login.tado.com/oauth2/token",
             match=[
-                responses.matchers.query_param_matcher(expected_params),
+                responses.matchers.urlencoded_params_matcher(expected_params),
             ],
             json={
                 "access_token": "new_value",
@@ -158,6 +159,19 @@ class TestHttp(unittest.TestCase):
 
         # Verify that the token was refreshed
         self.assertEqual(instance._headers["Authorization"], "Bearer new_value")
+
+    @responses.activate
+    def test_oauth_secrets_are_not_sent_in_the_url(self):
+        """Tokens and device codes must not appear in URLs, which end up in error messages."""
+        instance = Http(debug=True)
+        instance.device_activation()
+        instance._refresh_at = datetime.now(timezone.utc) - timedelta(seconds=1)
+        instance._refresh_token()
+
+        oauth_calls = [c for c in responses.calls if urlparse(c.request.url).hostname == "login.tado.com"]
+        self.assertTrue(oauth_calls)
+        for call in oauth_calls:
+            self.assertNotIn("?", call.request.url)
 
     @responses.activate
     def test_refresh_token_failure(self):
