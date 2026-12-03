@@ -387,6 +387,14 @@ class TestHttp(unittest.TestCase):
         self.assertTrue(result)
         mock_sleep.assert_called_once_with(5)
 
+        # The device code is a secret: it belongs in the body, not in the URL,
+        # because URLs end up in connection error messages and logs.
+        exchange_calls = [c for c in responses.calls if "oauth2/token" in c.request.url]
+        self.assertTrue(exchange_calls)
+        for call in exchange_calls:
+            self.assertNotIn("?", call.request.url)
+            self.assertIn("device_code=mock_code", call.request.body)
+
     @responses.activate
     def test_custom_token_manager_is_used(self):
         """A custom token manager supplies the token and receives rotated ones."""
