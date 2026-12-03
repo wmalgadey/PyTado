@@ -310,7 +310,7 @@ class Http:
 
         while retries >= 0:
             try:
-                response = self._session.send(prepped)
+                response = self._session.send(prepped, timeout=_DEFAULT_TIMEOUT)
                 break
             except TadoWrongCredentialsException as e:
                 _LOGGER.error("Credentials Exception: %s", e)
@@ -328,6 +328,9 @@ class Http:
                         e,
                     )
                     raise TadoException(e) from e
+            except requests.exceptions.Timeout as e:
+                _LOGGER.error("Request timed out after %ss", _DEFAULT_TIMEOUT)
+                raise TadoException(f"Request timed out: {type(e).__name__}") from e
 
         if response.text is None or response.text == "":
             if response.status_code == 429:
