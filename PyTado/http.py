@@ -389,6 +389,11 @@ class Http:
         except requests.exceptions.Timeout as e:
             _LOGGER.error("Request timed out after %ss", _DEFAULT_TIMEOUT)
             raise TadoException(f"Request timed out: {type(e).__name__}") from e
+        except requests.exceptions.RequestException as e:
+            # requests wraps urllib3's MaxRetryError (retries exhausted without
+            # a response) into ConnectionError/ProxyError/RetryError.
+            _LOGGER.error("Request failed: %s", type(e).__name__)
+            raise TadoException(f"Request failed: {type(e).__name__}") from e
 
         self._store_rate_limit(response)
 
