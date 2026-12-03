@@ -364,3 +364,15 @@ class TestHttp(unittest.TestCase):
         )
         http = Http()
         self.assertEqual(http._get_id(), 4321)
+
+    @responses.activate
+    def test_request_passes_timeout_and_raises_tado_exception(self):
+        """request() sends with a timeout and maps a Timeout to TadoException."""
+        instance = Http(debug=True)
+        instance.device_activation()
+        with mock.patch.object(
+            instance._session, "send", side_effect=requests.exceptions.ReadTimeout()
+        ) as send:
+            with self.assertRaises(TadoException):
+                instance.request(TadoRequest(command="", domain=Domain.HOME))
+        self.assertEqual(send.call_args.kwargs["timeout"], 10)
