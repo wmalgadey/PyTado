@@ -609,6 +609,32 @@ class TestHttp(unittest.TestCase):
         self.assertEqual(result, {"success": True})
 
     @responses.activate
+    def test_request_passes_timeout_and_raises_tado_exception(self):
+        """request() sends with a timeout and maps a Timeout to TadoException."""
+        instance = Http(saved_refresh_token="saved")
+        with mock.patch.object(
+            instance._session, "send", side_effect=requests.exceptions.ReadTimeout()
+        ) as send:
+            with self.assertRaises(TadoException):
+                instance.request(TadoRequest(command="", domain=Domain.HOME))
+        self.assertEqual(send.call_args.kwargs["timeout"], 10)
+
+    @responses.activate
+    def test_request_wraps_exhausted_retries_in_tado_exception(self):
+        """Retries exhausted inside the real adapter surface as TadoException."""
+        from urllib3.exceptions import MaxRetryError
+
+        instance = Http(saved_refresh_token="saved")
+        # Let the real requests adapter run, failing one level below it.
+        responses.stop()
+        with mock.patch(
+            "urllib3.connectionpool.HTTPConnectionPool.urlopen",
+            side_effect=MaxRetryError(None, "/", None),
+        ):
+            with self.assertRaises(TadoException):
+                instance.request(TadoRequest(command="", domain=Domain.HOME))
+
+    @responses.activate
     def test_rate_limit_is_read_from_every_reply(self):
         """rate_limit reflects the RateLimit headers of the last reply."""
         instance = Http(saved_refresh_token="saved")
