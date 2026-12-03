@@ -1,4 +1,4 @@
-from typing import List, TypeAlias
+from typing import TypeAlias
 
 from pydantic import TypeAdapter
 
@@ -14,4 +14,4 @@ class TempValue(Base):
 
 
 Schedule: TypeAlias = ScheduleElement[TempValue]
-Schedules = TypeAdapter(List[Schedule])
+Schedules = TypeAdapter(list[Schedule])

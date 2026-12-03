@@ -37,8 +37,9 @@ def get_method_doc(method):
         if params:
             doc += "**Parameters:**\n\n"
             for name, param in params.items():
-                param_type = f"`{param.annotation}`" if param.annotation != inspect.Parameter.empty else "Unknown"  # noqa: E501
-                default_value = param.default if param.default != inspect.Parameter.empty else "Required"  # noqa: E501
+                empty = inspect.Parameter.empty
+                param_type = f"`{param.annotation}`" if param.annotation != empty else "Unknown"
+                default_value = param.default if param.default != empty else "Required"
                 doc += f"- **{name}** ({param_type}): {default_value}\n"
             doc += "\n"
     except ValueError:
@@ -106,7 +107,7 @@ def generate_markdown():
                 doc += f"## Module `{module_name}`\n\n"
                 for cls in classes:
                     doc += get_class_doc(cls)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             print(f"Error loading {module_name}: {e}")
 
     with open(OUTPUT_FILE, "w", encoding="utf-8") as f:

@@ -11,13 +11,13 @@ from PyTado.models.pre_line_x.zone import (
 )
 
 __all__ = [
-    "Device",
-    "Zone",
-    "ZoneState",
-    "Schedule",
-    "ZoneOverlayDefault",
     "Capabilities",
+    "Device",
+    "Schedule",
+    "Setting",
     "TemperatureCapabilitiesValues",
     "TemperatureCapability",
-    "Setting",
+    "Zone",
+    "ZoneOverlayDefault",
+    "ZoneState",
 ]

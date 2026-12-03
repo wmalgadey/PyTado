@@ -31,7 +31,7 @@ class NextTimeBlock(Base):
 class BalanceControl(Base):
     """BalanceControl model"""
 
-    pass  # TODO: I don't know what this is yet
+    # TODO: I don't know what this is yet
 
 
 class InsideTemperature(Base):
