@@ -26,7 +26,7 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v7
         with:
-          node-version: "18.x"
+          node-version: "26.x"
 
       - name: Persist npm cache
         uses: actions/cache@v6
