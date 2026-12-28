@@ -40,7 +40,7 @@
     "cross-env": "^7.0.3",
     "luxon": "^3.5.0",
     "zod": "^3.23.8",
-    "zod-validation-error": "^3.3.1"
+    "zod-validation-error": "^5.0.0"
   },
   "dependencies": {
     "@zachleat/heading-anchors": "^1.0.1"
