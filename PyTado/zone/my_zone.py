@@ -192,7 +192,7 @@ class TadoZone:
             kwargs["current_hvac_mode"] = CONST_MODE_SMART_SCHEDULE
 
         kwargs["connection"] = data["connectionState"]["value"] if "connectionState" in data else None
-        kwargs["available"] = kwargs["link"] != CONST_LINK_OFFLINE
+        kwargs["available"] = kwargs.get("link") != CONST_LINK_OFFLINE
 
         if "terminationCondition" in data:
             kwargs["default_overlay_termination_type"] = data["terminationCondition"].get("type", None)

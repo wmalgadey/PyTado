@@ -551,6 +551,20 @@ class TadoZoneTestCase(unittest.TestCase):
         assert mode.precision == 0.1
         assert mode.current_swing_mode == "OFF"
 
+    def test_tadov2_heating_without_link(self):
+        """Test a zone state without a link object."""
+        data = json.loads(common.load_fixture("tadov2.heating.manual_mode.json"))
+        del data["link"]
+        get_state_patch = mock.patch("PyTado.interface.api.Tado.get_state", return_value=data)
+        get_state_patch.start()
+        self.addCleanup(get_state_patch.stop)
+        mode = self.tado_client.get_zone_state(1)
+
+        assert mode.link is None
+        assert mode.available is True
+        assert mode.current_hvac_mode == "HEAT"
+        assert mode.target_temp == 20.5
+
     def test_tadov2_heating_off_mode(self):
         """Test tadov2 heating off mode."""
         self.set_fixture("tadov2.heating.off_mode.json")
